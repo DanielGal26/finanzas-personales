@@ -115,6 +115,8 @@ function Comparison({ current, incoming }: Preview) {
     ['Movimientos', (d) => String(d.transactions.filter((t) => !t.deletedAt).length)],
     ['Recurrentes', (d) => String(d.rules.length)],
     ['Presupuestos', (d) => String(new Set(d.budgets.map((b) => `${b.scope}:${b.categoryId}`)).size)],
+    ['Turnos', (d) => String(d.shifts.length)],
+    ['Metas', (d) => String(d.goals.length)],
     ['Categorías', (d) => String(d.categories.length)],
     [
       'Saldo líquido',

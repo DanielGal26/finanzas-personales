@@ -1,14 +1,18 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type {
   Account,
+  Allocation,
   Budget,
   CardStatement,
   Category,
   FxRate,
+  Goal,
   InstallmentPlan,
+  Job,
   RecurringOccurrence,
   RecurringRule,
   Settings,
+  Shift,
   Tag,
   Transaction,
 } from '../domain/schema'
@@ -25,6 +29,10 @@ export class FinanceDb extends Dexie {
   rules!: EntityTable<RecurringRule, 'id'>
   occurrences!: EntityTable<RecurringOccurrence, 'id'>
   budgets!: EntityTable<Budget, 'id'>
+  jobs!: EntityTable<Job, 'id'>
+  shifts!: EntityTable<Shift, 'id'>
+  goals!: EntityTable<Goal, 'id'>
+  allocations!: EntityTable<Allocation, 'id'>
 
   constructor() {
     super('finanzas-personales')
@@ -46,6 +54,17 @@ export class FinanceDb extends Dexie {
         budgets: 'id',
       })
       .upgrade((tx) => tx.table('accounts').toCollection().modify({ card: null }))
+    this.version(3)
+      .stores({
+        jobs: 'id, ruleId',
+        shifts: 'id, jobId',
+        goals: 'id',
+        allocations: 'id, goalId, accountId',
+      })
+      .upgrade(async (tx) => {
+        await tx.table('accounts').toCollection().modify({ debt: null })
+        await tx.table('settings').toCollection().modify({ manualIncomeMinor: null, extraDebtMinor: 0 })
+      })
     this.on('populate', (tx) => {
       void tx.table('categories').bulkAdd(defaultCategories())
       void tx.table('settings').add(defaultSettings())
@@ -58,6 +77,8 @@ export const defaultSettings = (): Settings => ({
   theme: 'system',
   lastAccountId: null,
   lastBackupAt: null,
+  manualIncomeMinor: null,
+  extraDebtMinor: 0,
 })
 
 const DEFAULTS: [id: string, name: string, kind: Category['kind'], children?: [string, string][]][] = [

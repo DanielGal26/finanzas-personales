@@ -41,6 +41,9 @@ function divideRounded(numerator: bigint, denominator: bigint): number {
   return negative && result !== 0 ? -result : result
 }
 
+/** a × b ÷ c en enteros, redondeado al más cercano. */
+export const mulDiv = (a: number, b: number, c: number) => divideRounded(BigInt(a) * BigInt(b), BigInt(c))
+
 export function convert(
   minor: number,
   from: Currency,

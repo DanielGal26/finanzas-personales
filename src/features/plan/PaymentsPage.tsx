@@ -2,6 +2,7 @@ import { ChevronRight, Plus, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { obligations } from '../../domain/available'
+import { expectedAmount } from '../../domain/income'
 import { addDays, formatDay } from '../../domain/dates'
 import { pendingOccurrences, type PendingOccurrence } from '../../domain/schedule'
 import type { RecurringRule } from '../../domain/schema'
@@ -33,14 +34,15 @@ export function PaymentsPage() {
             : target
               ? `${account?.name} → ${target.name}`
               : account?.name
+      const expected = o.rule.kind === 'income' ? expectedAmount(o, books) : o
       return {
         id: o.id,
         date: o.date,
         node: (
           <button type="button" className={ROW} onClick={() => setOccurrence(o)}>
-            <RowText title={o.rule.name} note={note} overdue={o.date < today} />
+            <RowText title={o.rule.name} note={'source' in expected && expected.source === 'shifts' ? `${note} · según tus turnos` : note} overdue={o.date < today} />
             <Money
-              minor={o.rule.kind === 'income' ? o.amountMinor : -o.amountMinor}
+              minor={o.rule.kind === 'income' ? expected.amountMinor : -o.amountMinor}
               currency={account?.currency ?? 'MXN'}
               signed
               className="font-semibold"
@@ -63,11 +65,17 @@ export function PaymentsPage() {
           id: o.id,
           date: o.date,
           node:
-            o.kind === 'card' ? (
-              <Link to={`/cuentas/${o.cardId}`} className={ROW}>
+            o.kind !== 'scheduled' ? (
+              <Link to={`/cuentas/${o.kind === 'card' ? o.cardId : o.loanId}`} className={ROW}>
                 <RowText
                   title={o.label}
-                  note={o.isOpen ? 'Pago de tarjeta · corte abierto' : 'Pago de tarjeta'}
+                  note={
+                    o.kind === 'loan'
+                      ? 'Pago mínimo del préstamo'
+                      : o.isOpen
+                        ? 'Pago de tarjeta · corte abierto'
+                        : 'Pago de tarjeta'
+                  }
                   overdue={o.overdue}
                 />
                 {amount}

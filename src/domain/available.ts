@@ -1,14 +1,30 @@
 import { liquidity } from './balances'
 import { upcomingStatements, type CardBooks } from './cards'
 import { addDays } from './dates'
+import { loanDues, loanRule } from './debts'
+import { setAside } from './goals'
 import { convert, type Currency } from './money'
 import { pendingOccurrences, type PendingOccurrence } from './schedule'
-import { isLiquid, type Account, type Budget, type Category } from './schema'
+import {
+  isLiquid,
+  type Account,
+  type Allocation,
+  type Budget,
+  type Category,
+  type Goal,
+  type Job,
+  type Shift,
+} from './schema'
 
 export interface Books extends CardBooks {
   accounts: readonly Account[]
   categories: readonly Category[]
   budgets: readonly Budget[]
+  jobs: readonly Job[]
+  shifts: readonly Shift[]
+  goals: readonly Goal[]
+  allocations: readonly Allocation[]
+  manualIncomeMinor: number | null
   rateMicros: number | null
 }
 
@@ -27,6 +43,7 @@ export type Obligation = ObligationBase &
   (
     | { kind: 'recurring'; occurrence: PendingOccurrence }
     | { kind: 'card'; cardId: string; isOpen: boolean }
+    | { kind: 'loan'; loanId: string }
     | { kind: 'scheduled'; transactionId: string }
   )
 
@@ -35,6 +52,7 @@ export type Obligation = ObligationBase &
  * Cada pago aparece una sola vez:
  * - Lo cobrado a una tarjeta entra en el pago de esa tarjeta, no por separado.
  * - Una transferencia recurrente a una tarjeta con corte no se suma a su estado de cuenta.
+ * - Un préstamo usa su transferencia recurrente o su pago mínimo, nunca ambos.
  * - Mover dinero entre efectivo y débito no es un pago. Los vales nunca cuentan.
  */
 export function obligations(books: Books, until: string): Obligation[] {
@@ -77,6 +95,20 @@ export function obligations(books: Books, until: string): Obligation[] {
     })
   }
 
+  for (const loan of accounts) {
+    if (loan.type !== 'loan' || loan.archivedAt || loanRule(loan.id, books.rules, today)) continue
+    for (const due of loanDues(loan, transactions, today, until))
+      list.push({
+        kind: 'loan',
+        id: `${loan.id}:${due.date}`,
+        date: due.date,
+        label: loan.name,
+        amountMinor: toMxn(due.leftMinor, loan.currency),
+        overdue: due.date < today,
+        loanId: loan.id,
+      })
+  }
+
   for (const card of accounts) {
     if (!card.card) continue
     for (let count = 1; ; count++) {
@@ -110,17 +142,20 @@ export function nextPayday(books: Books): string | null {
   return pending.find((o) => o.date >= books.today)?.date ?? null
 }
 
-/** Efectivo + débito − pagos pendientes hasta el próximo ingreso. */
+/** Efectivo + débito − apartado para metas − pagos pendientes hasta el próximo ingreso. */
 export function spendable(books: Books) {
   const payday = nextPayday(books)
   const until = payday ?? addDays(books.today, DEFAULT_HORIZON_DAYS)
   const liquid = liquidity(books.accounts, books.transactions, books.rateMicros, books.today)
   const pending = obligations(books, until)
   const pendingMinor = pending.reduce((sum, o) => sum + (o.amountMinor ?? 0), 0)
+  const goals = setAside(books.accounts, books.goals, books.allocations)
   return {
-    totalMinor: liquid.totalMinor - pendingMinor,
+    totalMinor: liquid.totalMinor - goals.totalMinor - pendingMinor,
     liquidMinor: liquid.totalMinor,
     liquidParts: liquid.parts,
+    setAsideMinor: goals.totalMinor,
+    setAsideParts: goals.parts,
     pendingMinor,
     obligations: pending,
     until,

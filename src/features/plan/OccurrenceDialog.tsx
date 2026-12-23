@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { isIsoDate } from '../../domain/dates'
-import { minorToText, parseMoney } from '../../domain/money'
+import { shiftEstimate } from '../../domain/income'
+import { formatMoney, minorToText, parseMoney } from '../../domain/money'
 import type { PendingOccurrence } from '../../domain/schedule'
 import { editOccurrence, restoreOccurrence, skipOccurrence } from '../../db/repo'
 import { Dialog } from '../../ui/Dialog'
@@ -19,13 +20,15 @@ export function OccurrenceDialog({
   onClose: () => void
   onEditRule?: () => void
 }) {
-  const { today, accountById } = useFinance()
+  const { today, accountById, books } = useFinance()
   const { rule, scheduledDate } = occurrence
+  // Si ya se cambió el monto de esta fecha, ese manda.
+  const estimate = occurrence.amountMinor === rule.amountMinor ? shiftEstimate(occurrence, books) : null
   const key = { ruleId: rule.id, scheduledDate }
   const openCapture = useCapture()
   const notify = useToast()
   const [date, setDate] = useState(occurrence.date)
-  const [amount, setAmount] = useState(minorToText(occurrence.amountMinor))
+  const [amount, setAmount] = useState(minorToText(estimate ?? occurrence.amountMinor))
   const [errors, setErrors] = useState<{ date?: string; amount?: string }>({})
   const account = accountById.get(rule.accountId)
 
@@ -46,6 +49,11 @@ export function OccurrenceDialog({
           {rule.kind === 'income' ? 'Ingreso esperado en' : 'Sale de'} {account?.name}
           {rule.toAccountId && ` hacia ${accountById.get(rule.toAccountId)?.name}`}.
         </p>
+        {estimate !== null && (
+          <p className="text-sm">
+            Tus turnos suman {formatMoney(estimate, account?.currency)} netos estimados. Escribe lo que recibiste.
+          </p>
+        )}
         <div className="grid grid-cols-2 items-start gap-3">
           <Field label={`Monto en ${account?.currency ?? 'MXN'}`} error={errors.amount}>
             {(p) => <input {...p} inputMode="decimal" autoComplete="off" className="control" value={amount} onChange={(e) => setAmount(e.target.value)} />}

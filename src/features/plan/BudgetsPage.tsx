@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight, CircleAlert, Plus, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { budgetStatuses, type BudgetStatus } from '../../domain/budgets'
+import { conservativeIncome } from '../../domain/income'
 import { formatDay, formatMonth, monthOf, shiftMonth } from '../../domain/dates'
 import { minorToText, parseMoney } from '../../domain/money'
 import type { Budget } from '../../domain/schema'
@@ -137,8 +139,53 @@ export function BudgetsPage() {
             ),
         )}
       </div>
+      {month === current && statuses.length > 0 && <AgainstIncome statuses={statuses} />}
       {editing && <BudgetDialog budget={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>
+  )
+}
+
+/** ¿Lo presupuestado cabe en un mes de ingreso bajo? */
+function AgainstIncome({ statuses }: { statuses: BudgetStatus[] }) {
+  const { books, categoryById } = useFinance()
+  const { monthlyMinor } = conservativeIncome(books)
+  const money = statuses.filter((s) => s.budget.scope === 'money')
+  const budgeted = new Set(money.map((s) => s.budget.categoryId))
+  // Una subcategoría ya está dentro del presupuesto de su categoría.
+  const total = money
+    .filter((s) => !budgeted.has(categoryById.get(s.budget.categoryId ?? '')?.parentId ?? ''))
+    .reduce((sum, s) => sum + s.budget.amountMinor, 0)
+  if (total === 0) return null
+  return (
+    <section aria-labelledby="against" className="border-line border-t pt-4">
+      <h2 id="against">Contra tu ingreso conservador</h2>
+      {monthlyMinor === null ? (
+        <p className="mt-1">
+          Presupuestaste <Money minor={total} />.{' '}
+          <Link className="link" to="/plan/ingresos">
+            Indica tu ingreso mensual
+          </Link>{' '}
+          para saber si cabe.
+        </p>
+      ) : (
+        <p className="mt-1">
+          Presupuestaste <Money minor={total} /> de{' '}
+          <Link className="link" to="/plan/ingresos">
+            <Money minor={monthlyMinor} />
+          </Link>
+          .{' '}
+          {total > monthlyMinor ? (
+            <strong className="text-danger">
+              Te pasas por <Money minor={total - monthlyMinor} />.
+            </strong>
+          ) : (
+            <>
+              Quedan <Money minor={monthlyMinor - total} /> sin asignar.
+            </>
+          )}
+        </p>
+      )}
+    </section>
   )
 }
 

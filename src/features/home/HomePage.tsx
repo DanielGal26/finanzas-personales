@@ -1,6 +1,7 @@
 import { CircleCheck, Settings, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { project } from '../../domain/projection'
 import { budgetStatuses } from '../../domain/budgets'
 import { accountBalance } from '../../domain/balances'
 import { backupIsDue } from '../../domain/backup'
@@ -53,6 +54,27 @@ function SettingsLink() {
     <Link to="/ajustes" aria-label="Ajustes" className="btn -mr-3 px-3">
       <Settings size={22} aria-hidden />
     </Link>
+  )
+}
+
+/** Avisa si el saldo quedará negativo en 30 días. */
+function NegativeAlert() {
+  const { books, today } = useFinance()
+  const { firstNegative } = project(books, 30, true)
+  if (!firstNegative || firstNegative.date === today) return null
+  return (
+    <section aria-label="Alerta de saldo" className="border-danger border-l-4 py-1 pl-4">
+      <p className="text-danger flex items-center gap-2 font-semibold">
+        <TriangleAlert size={18} aria-hidden /> Tu saldo quedaría negativo
+      </p>
+      <p>
+        El {formatDay(firstNegative.date, today).toLowerCase()} llegaría a{' '}
+        <Money minor={firstNegative.balanceMinor} />.{' '}
+        <Link className="link" to="/plan/proyeccion">
+          Ver proyección
+        </Link>
+      </p>
+    </section>
   )
 }
 
@@ -140,6 +162,7 @@ function Dashboard() {
             ))}
           </section>
         )}
+          <NegativeAlert />
           <BudgetAlerts />
         </div>
       </div>

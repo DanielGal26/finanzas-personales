@@ -23,6 +23,7 @@ const newAccount = (id: string, over: Partial<Account> = {}): Account => ({
   isDemo: false,
   createdAt: '2026-12-01T12:00:00.000Z',
   card: null,
+  debt: null,
   ...over,
 })
 
@@ -244,6 +245,78 @@ it('respalda y restaura todo lo de la Fase 2', async () => {
   expect(before.statements).toHaveLength(1)
 })
 
+it('aparta dinero sin pasarse del saldo y lo libera al completar la meta', async () => {
+  const goal = {
+    id: 'viaje',
+    name: 'Viaje',
+    targetMinor: 50_000,
+    targetDate: null,
+    completedAt: null,
+    isDemo: false,
+    createdAt: '2026-12-01T12:00:00.000Z',
+  }
+  const balance = accountBalance(
+    (await db.accounts.get('banco')) ?? newAccount('banco'),
+    await db.transactions.toArray(),
+    today,
+  )
+  const put = (id: string, amountMinor: number, accountId = 'banco') =>
+    repo.saveAllocation({ id, goalId: 'viaje', accountId, date: today, amountMinor, createdAt: goal.createdAt }, today)
+  await repo.saveGoal(goal)
+  await put('1', balance)
+  await put('1', balance)
+  expect(await db.allocations.count()).toBe(1)
+  await expect(put('2', 1)).rejects.toThrow('sin apartar')
+  await expect(put('3', -balance - 1)).rejects.toThrow('apartados para esta meta')
+  await expect(repo.deleteAccount('banco')).rejects.toThrow()
+  await repo.setGoalCompleted('viaje', true)
+  await repo.saveGoal({ ...goal, id: 'otra' })
+  await repo.saveAllocation(
+    { id: '4', goalId: 'otra', accountId: 'banco', date: today, amountMinor: balance, createdAt: goal.createdAt },
+    today,
+  )
+  await repo.deleteGoal('otra')
+  expect(await db.allocations.count()).toBe(1)
+})
+
+it('eliminar un recurrente conserva el trabajo y sus turnos', async () => {
+  await repo.saveRule({ ...rent, kind: 'income' })
+  await repo.saveJob({
+    id: 'job',
+    name: 'Trabajo',
+    ruleId: 'renta',
+    hourlyMinor: 5_000,
+    night: null,
+    deductionBp: 0,
+    lagDays: 0,
+    isDemo: false,
+    createdAt: '2026-12-01T12:00:00.000Z',
+  })
+  await repo.saveShift({
+    id: 's',
+    jobId: 'job',
+    date: today,
+    minutes: 480,
+    hourlyMinor: 5_000,
+    night: null,
+    createdAt: '2026-12-01T12:00:00.000Z',
+  })
+  await repo.deleteRule('renta')
+  expect(await db.jobs.toArray()).toMatchObject([{ ruleId: null }])
+  expect(parseBackup(serializeBackup(await repo.readAll(), '2026-12-15T18:00:00.000Z')).ok).toBe(true)
+  await repo.deleteJob('job')
+  expect(await db.shifts.count()).toBe(0)
+})
+
+it('borrar el ejemplo no deja nada de la Fase 3', async () => {
+  await repo.wipeAll()
+  await loadDemo(today)
+  await removeDemo()
+  const data = await repo.readAll()
+  for (const key of ['accounts', 'transactions', 'rules', 'plans', 'budgets', 'jobs', 'shifts', 'goals', 'allocations'] as const)
+    expect(data[key], key).toEqual([])
+})
+
 const v1 = readFileSync(new URL('./fixtures/respaldo-v1.json', import.meta.url), 'utf8')
 
 it('restaura un respaldo real de la Fase 1 sin perder datos', async () => {
@@ -251,7 +324,7 @@ it('restaura un respaldo real de la Fase 1 sin perder datos', async () => {
   if (!parsed.ok) throw new Error(parsed.error)
   const old = JSON.parse(v1).data
   expect(parsed.data.transactions).toEqual(old.transactions)
-  expect(parsed.data.accounts).toEqual(old.accounts.map((a: object) => ({ ...a, card: null })))
+  expect(parsed.data.accounts).toEqual(old.accounts.map((a: object) => ({ ...a, card: null, debt: null })))
   await repo.replaceAll(parsed.data)
   expect(await db.transactions.count()).toBe(old.transactions.length)
 })
@@ -277,5 +350,52 @@ it('actualiza una base de datos de la Fase 1 sin perder datos', async () => {
   const now = await repo.readAll()
   expect(now.transactions).toHaveLength(old.transactions.length)
   expect(now.accounts.every((a) => a.card === null)).toBe(true)
+  expect(parseBackup(serializeBackup(now, '2026-12-15T18:00:00.000Z')).ok).toBe(true)
+})
+
+const v2 = readFileSync(new URL('./fixtures/respaldo-v2.json', import.meta.url), 'utf8')
+
+it('restaura un respaldo real de la Fase 2 sin perder datos', async () => {
+  const parsed = parseBackup(v2)
+  if (!parsed.ok) throw new Error(parsed.error)
+  const old = JSON.parse(v2).data
+  expect(parsed.data).toEqual({
+    ...old,
+    accounts: old.accounts.map((a: object) => ({ ...a, debt: null })),
+    settings: { ...old.settings, manualIncomeMinor: null, extraDebtMinor: 0 },
+    jobs: [],
+    shifts: [],
+    goals: [],
+    allocations: [],
+  })
+})
+
+it('actualiza una base de datos de la Fase 2 sin perder datos', async () => {
+  const old = JSON.parse(v2).data
+  db.close()
+  await Dexie.delete('finanzas-personales')
+  const legacy = new Dexie('finanzas-personales')
+  legacy.version(2).stores({
+    accounts: 'id',
+    categories: 'id',
+    tags: 'id',
+    fxRates: 'date',
+    transactions: 'id, date, accountId, toAccountId',
+    settings: 'id',
+    plans: 'id, cardId, transactionId',
+    statements: 'id, cardId',
+    rules: 'id, accountId, toAccountId',
+    occurrences: 'id, ruleId, transactionId',
+    budgets: 'id',
+  })
+  const { settings, ...tables } = old
+  for (const [name, rows] of Object.entries(tables)) await legacy.table(name).bulkAdd(rows as object[])
+  await legacy.table('settings').add(settings)
+  legacy.close()
+  await db.open()
+  const now = await repo.readAll()
+  for (const name of ['transactions', 'plans', 'statements', 'rules', 'occurrences', 'budgets'] as const)
+    expect(now[name], name).toHaveLength(old[name].length)
+  expect(now.settings).toMatchObject({ manualIncomeMinor: null, extraDebtMinor: 0 })
   expect(parseBackup(serializeBackup(now, '2026-12-15T18:00:00.000Z')).ok).toBe(true)
 })

@@ -5,7 +5,7 @@ import { isIsoDate } from './dates'
 z.config({ jitless: true })
 
 /** Forma de los datos guardados. Cambiarla exige una nueva versión y su migración. */
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 const dayOfMonth = z.number().int().min(1).max(31)
@@ -37,6 +37,19 @@ export const cardTermsSchema = z.strictObject({
   ]),
 })
 
+export const isDebt = (type: z.infer<typeof accountTypeSchema>) => type === 'credit' || type === 'loan'
+
+/** Condiciones para calcular pagos e intereses. */
+export const debtTermsSchema = z.strictObject({
+  /** Tasa anual en puntos base: 45.5 % = 4550. */
+  annualRateBp: z.number().int().min(0).max(100_000),
+  minPaymentMinor: positive,
+  /** Solo préstamos; la tarjeta usa su fecha límite. */
+  payDay: dayOfMonth.nullable(),
+  /** Los pagos se exigen después de esta fecha. */
+  since: date,
+})
+
 export const accountSchema = z.strictObject({
   id,
   name: z.string().trim().min(1).max(60),
@@ -51,7 +64,12 @@ export const accountSchema = z.strictObject({
   createdAt: instant,
   /** Solo en tarjetas de crédito; null mientras no se configuren. */
   card: cardTermsSchema.nullable(),
-}).refine((a) => a.card === null || a.type === 'credit', 'Solo una tarjeta tiene corte')
+  /** Solo en tarjetas y préstamos. */
+  debt: debtTermsSchema.nullable(),
+})
+  .refine((a) => a.card === null || a.type === 'credit', 'Solo una tarjeta tiene corte')
+  .refine((a) => a.debt === null || isDebt(a.type), 'Solo una deuda tiene tasa')
+  .refine((a) => a.debt === null || (a.type === 'loan') === (a.debt.payDay !== null), 'Día de pago inválido')
 
 export const categorySchema = z.strictObject({
   id,
@@ -205,11 +223,69 @@ export const budgetSchema = z
   })
   .refine((b) => b.categoryId !== null || b.scope === 'vouchers', 'Falta la categoría')
 
+const nightKindSchema = z.enum(['shift', 'hour', 'percent'])
+/** Extra nocturno: centavos por turno, centavos por hora o puntos base de la tarifa. */
+const nightRateSchema = z.strictObject({ kind: nightKindSchema, value: positive })
+const minutes = z.number().int().min(1).max(1440)
+
+export const jobSchema = z.strictObject({
+  id,
+  name: z.string().trim().min(1).max(60),
+  /** Ingreso recurrente con el que se paga. Define los periodos. */
+  ruleId: id.nullable(),
+  hourlyMinor: positive,
+  night: nightRateSchema.nullable(),
+  /** Descuentos estimados, en puntos base. */
+  deductionBp: z.number().int().min(0).max(9_999),
+  /** Días entre el cierre del periodo y el pago. */
+  lagDays: z.number().int().min(0).max(60),
+  isDemo: z.boolean(),
+  createdAt: instant,
+})
+
+/** Conserva la tarifa y el extra vigentes ese día. */
+export const shiftSchema = z
+  .strictObject({
+    id,
+    jobId: id,
+    date,
+    minutes,
+    hourlyMinor: positive,
+    night: nightRateSchema.extend({ minutes }).nullable(),
+    createdAt: instant,
+  })
+  .refine((s) => !s.night || s.night.minutes <= s.minutes, 'Más horas de noche que de turno')
+
+/** Metas en MXN. Al completarla, su dinero deja de estar apartado. */
+export const goalSchema = z.strictObject({
+  id,
+  name: z.string().trim().min(1).max(60),
+  targetMinor: positive,
+  targetDate: date.nullable(),
+  completedAt: instant.nullable(),
+  isDemo: z.boolean(),
+  createdAt: instant,
+})
+
+/** Dinero apartado (positivo) o liberado (negativo) en una cuenta. No es un movimiento. */
+export const allocationSchema = z.strictObject({
+  id,
+  goalId: id,
+  accountId: id,
+  date,
+  amountMinor: minor.refine((n) => n !== 0),
+  createdAt: instant,
+})
+
 export const settingsSchema = z.strictObject({
   id: z.literal('app'),
   theme: z.enum(['system', 'light', 'dark']),
   lastAccountId: id.nullable(),
   lastBackupAt: instant.nullable(),
+  /** Ingreso mensual manual, mientras no haya 3 meses completos. */
+  manualIncomeMinor: positive.nullable(),
+  /** Pago mensual a deudas además de los mínimos. */
+  extraDebtMinor: minor.nonnegative(),
 })
 
 export type Account = z.infer<typeof accountSchema>
@@ -227,8 +303,13 @@ export type CardStatement = z.infer<typeof cardStatementSchema>
 export type RecurringRule = z.infer<typeof recurringRuleSchema>
 export type RecurringOccurrence = z.infer<typeof recurringOccurrenceSchema>
 export type Budget = z.infer<typeof budgetSchema>
+export type DebtTerms = z.infer<typeof debtTermsSchema>
+export type Job = z.infer<typeof jobSchema>
+export type Shift = z.infer<typeof shiftSchema>
+export type NightKind = z.infer<typeof nightKindSchema>
+export type Goal = z.infer<typeof goalSchema>
+export type Allocation = z.infer<typeof allocationSchema>
 export type Settings = z.infer<typeof settingsSchema>
 
 export const isCategorized = (tx: Transaction): tx is CategorizedTransaction => 'splits' in tx
-export const isDebt = (type: AccountType) => type === 'credit' || type === 'loan'
 export const isLiquid = (type: AccountType) => type === 'cash' || type === 'debit'

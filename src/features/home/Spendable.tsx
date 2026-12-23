@@ -16,7 +16,7 @@ export function Spendable() {
   const { books, accounts, transactions, today, accountById, rate } = useFinance()
   const [occurrence, setOccurrence] = useState<PendingOccurrence | null>(null)
   const result = spendable(books)
-  const { totalMinor, liquidMinor, pendingMinor, liquidParts, until, hasPayday } = result
+  const { totalMinor, liquidMinor, setAsideMinor, setAsideParts, pendingMinor, liquidParts, until, hasPayday } = result
   const days = daysBetween(today, until)
   const short = totalMinor < 0
   const cards = accounts.filter((a) => a.type === 'credit' && !a.archivedAt)
@@ -58,7 +58,7 @@ export function Spendable() {
         </p>
       )}
 
-      <Stairs start={liquidMinor} list={result.obligations} onOpen={setOccurrence} />
+      <Stairs start={liquidMinor - setAsideMinor} hasGoals={setAsideMinor !== 0} list={result.obligations} onOpen={setOccurrence} />
 
       <details>
         <summary className="text-accent min-h-11 py-2.5 text-sm font-semibold">De dónde sale</summary>
@@ -82,6 +82,15 @@ export function Spendable() {
               <Money minor={liquidMinor} />
             </span>
           </li>
+          {setAsideParts.map(({ goal, amountMinor }) => (
+            <li key={goal.id}>
+              <Link to="/plan/metas" className="flex min-h-11 items-center gap-3 py-1">
+                <span className="flex-1">Apartado para {goal.name}</span>
+                <Money minor={-amountMinor} />
+                <ChevronRight size={16} aria-hidden className="text-muted" />
+              </Link>
+            </li>
+          ))}
           <li className="flex min-h-11 items-center justify-between gap-3">
             {count(result.obligations.length, 'pago pendiente', 'pagos pendientes')}
             <Money minor={-pendingMinor} />
@@ -129,10 +138,12 @@ export function Spendable() {
 /** Escalera: cada pago acorta lo que queda hasta el próximo ingreso. */
 function Stairs({
   start,
+  hasGoals,
   list,
   onOpen,
 }: {
   start: number
+  hasGoals: boolean
   list: Obligation[]
   onOpen: (o: PendingOccurrence) => void
 }) {
@@ -148,7 +159,7 @@ function Stairs({
     <ol className="mt-5" aria-label="Próximos pagos">
       <li className="pb-1">
         <span className="flex justify-between gap-3 text-sm">
-          <span>Hoy tienes</span>
+          <span>{hasGoals ? 'Hoy tienes, sin lo apartado para metas' : 'Hoy tienes'}</span>
           <Money minor={start} />
         </span>
         <span aria-hidden className="bg-accent mt-1 block h-2.5 rounded-sm" />
@@ -190,8 +201,8 @@ function Stairs({
         const className = 'block min-h-11 w-full py-1.5 text-left'
         return (
           <li key={o.id}>
-            {o.kind === 'card' ? (
-              <Link to={`/cuentas/${o.cardId}`} className={className}>
+            {o.kind === 'card' || o.kind === 'loan' ? (
+              <Link to={`/cuentas/${o.kind === 'card' ? o.cardId : o.loanId}`} className={className}>
                 {content}
               </Link>
             ) : (

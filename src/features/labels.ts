@@ -1,4 +1,4 @@
-import type { AccountColor, AccountType, RecurringRule, TransactionKind } from '../domain/schema'
+import type { AccountColor, AccountType, NightKind, RecurringRule, TransactionKind } from '../domain/schema'
 
 export const ACCOUNT_TYPES: Record<AccountType, string> = {
   debit: 'Débito',
@@ -37,4 +37,10 @@ export const FREQUENCIES: Record<RecurringRule['frequency'], string> = {
   biweekly: 'Cada quincena',
   monthly: 'Cada mes',
   yearly: 'Cada año',
+}
+
+export const NIGHT_KINDS: Record<NightKind, string> = {
+  shift: 'Monto por turno',
+  hour: 'Monto por hora',
+  percent: 'Porcentaje de la tarifa',
 }

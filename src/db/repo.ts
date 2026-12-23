@@ -1,4 +1,6 @@
 import { accountBalance } from '../domain/balances'
+import { activeAllocations } from '../domain/goals'
+import { formatMoney } from '../domain/money'
 import { serializeBackup, type BackupData } from '../domain/backup'
 import { monthOf } from '../domain/dates'
 import { occurrenceId } from '../domain/schedule'
@@ -6,24 +8,33 @@ import { nextClosing, statementId } from '../domain/cards'
 import { budgetId } from '../domain/budgets'
 import {
   accountSchema,
+  allocationSchema,
   budgetSchema,
   cardStatementSchema,
   categorySchema,
   fxRateSchema,
+  goalSchema,
   installmentPlanSchema,
   isCategorized,
+  isDebt,
+  jobSchema,
   recurringOccurrenceSchema,
   recurringRuleSchema,
+  shiftSchema,
   tagSchema,
   transactionSchema,
   type Account,
+  type Allocation,
   type Budget,
   type Category,
   type FxRate,
+  type Goal,
   type InstallmentPlan,
+  type Job,
   type RecurringOccurrence,
   type RecurringRule,
   type Settings,
+  type Shift,
   type Transaction,
 } from '../domain/schema'
 import { db, defaultCategories, defaultSettings } from './db'
@@ -59,12 +70,17 @@ const usesAccount = (id: string) => db.transactions.where('accountId').equals(id
 
 export async function saveAccount(account: Account) {
   const value = accountSchema.parse(account)
-  await db.transaction('rw', [db.accounts, db.transactions, db.plans, db.statements, db.rules], async () => {
+  await db.transaction('rw', db.tables, async () => {
     const previous = await db.accounts.get(value.id)
     if (previous && previous.currency !== value.currency) {
       const used = (await usesAccount(value.id).count()) + (await rulesOf(value.id).count())
       if (used) throw new UserError('No puedes cambiar la moneda de una cuenta con movimientos o recurrentes.')
     }
+    if (
+      (isDebt(value.type) || value.type === 'voucher' || value.currency !== 'MXN') &&
+      (await db.allocations.where('accountId').equals(value.id).count())
+    )
+      throw new UserError('Esta cuenta tiene dinero apartado para metas. Libéralo antes de cambiarla.')
     if (previous?.card && !value.card) {
       if (await db.plans.where('cardId').equals(value.id).count())
         throw new UserError('Esta tarjeta tiene compras a meses: necesita límite, corte y fecha de pago.')
@@ -83,6 +99,13 @@ export async function deleteAccount(id: string) {
       throw new UserError('Esta cuenta tiene movimientos. Archívala para conservar tu historial.')
     if ((await rulesOf(id).count()) || (await db.plans.where('cardId').equals(id).count()))
       throw new UserError('Esta cuenta tiene recurrentes o compras a meses. Elimínalos primero o archívala.')
+    const kept = activeAllocations(
+      await db.goals.toArray(),
+      await db.allocations.where('accountId').equals(id).toArray(),
+    )
+    if (kept.reduce((sum, a) => sum + a.amountMinor, 0) !== 0)
+      throw new UserError('Esta cuenta tiene dinero apartado para metas. Libéralo primero.')
+    await db.allocations.where('accountId').equals(id).delete()
     await db.statements.where('cardId').equals(id).delete()
     await db.accounts.delete(id)
     if ((await getSettings()).lastAccountId === id) await updateSettings({ lastAccountId: null })
@@ -269,8 +292,9 @@ export const saveRule = async (rule: RecurringRule) => {
 
 /** Los movimientos ya registrados se conservan. */
 export const deleteRule = (id: string) =>
-  db.transaction('rw', db.rules, db.occurrences, async () => {
+  db.transaction('rw', db.rules, db.occurrences, db.jobs, async () => {
     await db.occurrences.where('ruleId').equals(id).delete()
+    await db.jobs.where('ruleId').equals(id).modify({ ruleId: null })
     await db.rules.delete(id)
   })
 
@@ -317,6 +341,61 @@ export const saveBudget = async (budget: Omit<Budget, 'id' | 'isDemo'>) => {
   await db.budgets.put(budgetSchema.parse({ ...budget, id, isDemo: false }))
 }
 
+// ── Trabajos y turnos ───────────────────────────────────────────────────
+
+export const saveJob = async (job: Job) => {
+  await db.jobs.put(jobSchema.parse(job))
+}
+export const deleteJob = (id: string) =>
+  db.transaction('rw', db.jobs, db.shifts, async () => {
+    await db.shifts.where('jobId').equals(id).delete()
+    await db.jobs.delete(id)
+  })
+export const saveShift = async (shift: Shift) => {
+  await db.shifts.put(shiftSchema.parse(shift))
+}
+export const deleteShift = (id: string) => db.shifts.delete(id)
+
+// ── Metas ───────────────────────────────────────────────────────────────
+
+export const saveGoal = async (goal: Goal) => {
+  await db.goals.put(goalSchema.parse(goal))
+}
+/** Completar libera lo apartado; null la reabre. */
+export const setGoalCompleted = (id: string, completed: boolean) =>
+  db.goals.update(id, { completedAt: completed ? nowIso() : null })
+export const deleteGoal = (id: string) =>
+  db.transaction('rw', db.goals, db.allocations, async () => {
+    await db.allocations.where('goalId').equals(id).delete()
+    await db.goals.delete(id)
+  })
+
+/** Aparta o libera dinero. No mueve saldo: solo cambia para qué está destinado. */
+export async function saveAllocation(allocation: Allocation, today: string) {
+  const value = allocationSchema.parse(allocation)
+  await db.transaction('rw', db.accounts, db.transactions, db.goals, db.allocations, async () => {
+    const account = await db.accounts.get(value.accountId)
+    if (!account || isDebt(account.type) || account.type === 'voucher' || account.currency !== 'MXN')
+      throw new UserError('Solo puedes apartar en efectivo, débito, ahorro o inversión en pesos.')
+    const others = (await db.allocations.where('accountId').equals(account.id).toArray()).filter(
+      (a) => a.id !== value.id,
+    )
+    const total = (list: Allocation[]) => list.reduce((sum, a) => sum + a.amountMinor, 0)
+    if (value.amountMinor < 0) {
+      const saved = total(others.filter((a) => a.goalId === value.goalId))
+      if (saved + value.amountMinor < 0)
+        throw new UserError(`En ${account.name} solo hay ${formatMoney(saved)} apartados para esta meta.`)
+    } else {
+      const free =
+        accountBalance(account, await usesAccount(account.id).toArray(), today) -
+        total(activeAllocations(await db.goals.toArray(), others))
+      if (value.amountMinor > free)
+        throw new UserError(`En ${account.name} solo hay ${formatMoney(Math.max(0, free))} sin apartar.`)
+    }
+    await db.allocations.put(value)
+  })
+}
+
 // ── Categorías ──────────────────────────────────────────────────────────
 
 export const saveCategory = async (category: Category) => {
@@ -343,6 +422,10 @@ export async function readAll(): Promise<BackupData> {
     rules: await db.rules.toArray(),
     occurrences: await db.occurrences.toArray(),
     budgets: await db.budgets.toArray(),
+    jobs: await db.jobs.toArray(),
+    shifts: await db.shifts.toArray(),
+    goals: await db.goals.toArray(),
+    allocations: await db.allocations.toArray(),
     settings: await getSettings(),
   }))
 }
@@ -368,6 +451,10 @@ export async function replaceAll(data: BackupData) {
     await db.rules.bulkAdd(data.rules)
     await db.occurrences.bulkAdd(data.occurrences)
     await db.budgets.bulkAdd(data.budgets)
+    await db.jobs.bulkAdd(data.jobs)
+    await db.shifts.bulkAdd(data.shifts)
+    await db.goals.bulkAdd(data.goals)
+    await db.allocations.bulkAdd(data.allocations)
     await db.settings.add(data.settings)
   })
 }
@@ -384,5 +471,9 @@ export const wipeAll = () =>
     rules: [],
     occurrences: [],
     budgets: [],
+    jobs: [],
+    shifts: [],
+    goals: [],
+    allocations: [],
     settings: defaultSettings(),
   })

@@ -27,6 +27,11 @@ App web estática para un solo usuario en México. Interfaz en español (es-MX),
 - Las mensualidades MSI y las fechas recurrentes se calculan; solo se guardan el plan, la regla y sus excepciones. El id `regla:fecha` impide duplicados.
 - Un plan o una ocurrencia dependen de su movimiento: si se borra, dejan de contar.
 - Presupuesto usa mensualidades; reportes usan la compra completa.
+- Metas: apartar no es un movimiento. Solo lo apartado en efectivo o débito reduce el disponible; completar la meta lo libera.
+- Un préstamo se descuenta por su transferencia recurrente o por su pago mínimo (`loanDues`), nunca ambos.
+- El turno guarda su tarifa y extra. Los periodos de pago se calculan desde la regla ligada al trabajo.
+- Ingreso conservador: 3 meses completos más bajos de los últimos 6; con menos de 3, monto manual.
+- La proyección parte de `obligations()` y el gasto cotidiano excluye recurrentes ya presupuestados.
 - Vales: siempre aparte del dinero disponible y de los totales de gasto.
 - MSI: mensualidad hacia abajo, sobrante en la última; el crédito se reduce por la compra completa.
 - Si el mes no tiene el día programado, usar el último. Ningún pago se descuenta dos veces.

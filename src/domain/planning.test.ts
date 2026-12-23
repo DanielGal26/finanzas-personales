@@ -27,6 +27,7 @@ const account = (id: string, over: Partial<Account> = {}): Account => ({
   isDemo: false,
   createdAt: created,
   card: null,
+  debt: null,
   ...over,
 })
 const cardTerms = { limitMinor: 1_000_000, closingDay: 15, due: { kind: 'after' as const, days: 20 } }
@@ -98,6 +99,11 @@ const books = (over: Partial<Books> = {}): Books => ({
   rules: [],
   occurrences: [],
   budgets: [],
+  jobs: [],
+  shifts: [],
+  goals: [],
+  allocations: [],
+  manualIncomeMinor: null,
   rateMicros: null,
   today: '2026-12-23',
   ...over,

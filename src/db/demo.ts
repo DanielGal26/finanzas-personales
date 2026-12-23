@@ -3,9 +3,13 @@ import { addDays, dayOf, monthOf, shiftMonth } from '../domain/dates'
 import { buildTransaction, emptyDraft, type Draft } from '../domain/draft'
 import {
   accountSchema,
+  allocationSchema,
   budgetSchema,
+  goalSchema,
   installmentPlanSchema,
+  jobSchema,
   recurringRuleSchema,
+  shiftSchema,
   type Account,
   type Budget,
   type RecurringRule,
@@ -23,6 +27,7 @@ const account = (
   openingDate: string,
   currency: Account['currency'] = 'MXN',
   card: Account['card'] = null,
+  debt: Account['debt'] = null,
 ): Account =>
   accountSchema.parse({
     id: `demo-${id}`,
@@ -36,6 +41,7 @@ const account = (
     isDemo: true,
     createdAt: new Date().toISOString(),
     card,
+    debt,
   })
 
 /** [días atrás, cuenta, monto, categoría, comercio, cambios] */
@@ -122,6 +128,12 @@ export async function loadDemo(today: string) {
       limitMinor: 2_500_000,
       closingDay: dayOf(addDays(today, -12)),
       due: { kind: 'after', days: 20 },
+    }, { annualRateBp: 5_490, minPaymentMinor: 60_000, payDay: null, since: today }),
+    account('prestamo', 'Préstamo Ejemplo', 'loan', -300_000, 'gris', start, 'MXN', null, {
+      annualRateBp: 2_800,
+      minPaymentMinor: 40_000,
+      payDay: dayOf(addDays(today, 6)),
+      since: today,
     }),
     account('dolares', 'Cuenta en dólares', 'debit', 12_000, 'terracota', start, 'USD'),
   ]
@@ -191,6 +203,53 @@ export async function loadDemo(today: string) {
       )
     }
     await db.transactions.bulkAdd(transactions)
+    const createdAt = new Date().toISOString()
+    const night = { kind: 'hour' as const, value: 1_800 }
+    await db.jobs.add(
+      jobSchema.parse({
+        id: 'demo-trabajo',
+        name: 'Trabajo Ejemplo',
+        ruleId: 'demo-nomina',
+        hourlyMinor: 12_000,
+        night,
+        deductionBp: 900,
+        lagDays: 3,
+        isDemo: true,
+        createdAt,
+      }),
+    )
+    await db.shifts.bulkAdd(
+      [-1, 0, 1, 2, 4].map((offset, i) =>
+        shiftSchema.parse({
+          id: `demo-turno-${i}`,
+          jobId: 'demo-trabajo',
+          date: addDays(today, offset),
+          minutes: 540,
+          hourlyMinor: 12_000,
+          night: i > 2 ? { ...night, minutes: 480 } : null,
+          createdAt,
+        }),
+      ),
+    )
+    await db.goals.add(
+      goalSchema.parse({
+        id: 'demo-meta',
+        name: 'Vacaciones',
+        targetMinor: 1_500_000,
+        targetDate: addDays(today, 200),
+        completedAt: null,
+        isDemo: true,
+        createdAt,
+      }),
+    )
+    await db.allocations.bulkAdd(
+      [
+        { accountId: 'demo-ahorro', amountMinor: 300_000 },
+        { accountId: 'demo-debito', amountMinor: 150_000 },
+      ].map((a, i) =>
+        allocationSchema.parse({ id: `demo-apartado-${i}`, goalId: 'demo-meta', date: today, createdAt, ...a }),
+      ),
+    )
     await db.fxRates.put({ date: addDays(today, -21), rateMicros: 17_320_000, isDemo: true })
   })
 }
@@ -205,7 +264,15 @@ export async function removeDemo() {
     const rules = db.rules.filter(
       (r) => ids.has(r.accountId) || (r.toAccountId !== null && ids.has(r.toAccountId)),
     )
-    await db.occurrences.where('ruleId').anyOf(await rules.primaryKeys()).delete()
+    const ruleIds = await rules.primaryKeys()
+    await db.occurrences.where('ruleId').anyOf(ruleIds).delete()
+    const jobIds = await db.jobs.filter((j) => j.isDemo).primaryKeys()
+    await db.shifts.where('jobId').anyOf(jobIds).delete()
+    await db.jobs.bulkDelete(jobIds)
+    await db.jobs.where('ruleId').anyOf(ruleIds).modify({ ruleId: null })
+    const goalIds = await db.goals.filter((g) => g.isDemo).primaryKeys()
+    await db.allocations.filter((a) => ids.has(a.accountId) || goalIds.includes(a.goalId)).delete()
+    await db.goals.bulkDelete(goalIds)
     await rules.delete()
     await db.plans.where('cardId').anyOf([...ids]).delete()
     await db.statements.where('cardId').anyOf([...ids]).delete()

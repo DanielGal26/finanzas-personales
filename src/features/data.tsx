@@ -61,7 +61,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const today = useToday()
   const value = useMemo<FinanceData | null>(() => {
     if (!loaded || 'failed' in loaded) return null
-    const { accounts, categories, tags, fxRates, settings, rules, plans, statements, occurrences, budgets } =
+    const { accounts, categories, tags, fxRates, settings, rules, plans, statements, occurrences, budgets, jobs, shifts, goals, allocations } =
       loaded.data
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'es-MX')
     const transactions = loaded.data.transactions.filter((tx) => !tx.deletedAt)
@@ -85,6 +85,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
         statements,
         occurrences,
         budgets,
+        jobs: jobs.sort(byName),
+        shifts,
+        goals: goals.sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+        allocations,
+        manualIncomeMinor: settings.manualIncomeMinor,
         rateMicros: rate?.rateMicros ?? null,
         today,
       },

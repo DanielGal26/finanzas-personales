@@ -8,6 +8,10 @@ import { useFinance } from './features/data'
 import { HomePage } from './features/home/HomePage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { DemoBanner } from './features/settings/DemoSection'
+import { DebtsPage } from './features/plan/DebtsPage'
+import { GoalsPage } from './features/plan/GoalsPage'
+import { ProjectionPage } from './features/plan/ProjectionPage'
+import { IncomePage } from './features/plan/IncomePage'
 import { BudgetsPage } from './features/plan/BudgetsPage'
 import { PaymentsPage } from './features/plan/PaymentsPage'
 import { TransactionDialog } from './features/transactions/TransactionDialog'
@@ -92,6 +96,10 @@ export function App() {
             <Route path="/cuentas/:id" element={<AccountPage />} />
             <Route path="/plan" element={<PaymentsPage />} />
             <Route path="/plan/presupuestos" element={<BudgetsPage />} />
+            <Route path="/plan/ingresos" element={<IncomePage />} />
+            <Route path="/plan/metas" element={<GoalsPage />} />
+            <Route path="/plan/deudas" element={<DebtsPage />} />
+            <Route path="/plan/proyeccion" element={<ProjectionPage />} />
             <Route path="/ajustes" element={<SettingsPage />} />
             <Route
               path="*"

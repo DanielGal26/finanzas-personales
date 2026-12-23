@@ -9,7 +9,7 @@ import { useToast } from '../../ui/toast'
 import { useFinance } from '../data'
 import { ACCOUNT_TYPES, COLORS } from '../labels'
 
-type Errors = Partial<Record<'name' | 'balance' | 'date' | 'limit' | 'closing' | 'due' | 'form', string>>
+type Errors = Partial<Record<'name' | 'balance' | 'date' | 'limit' | 'closing' | 'due' | 'rate' | 'minimum' | 'payDay' | 'form', string>>
 
 const parseDay = (text: string, max: number) => {
   const day = /^\d{1,2}$/.test(text.trim()) ? Number(text) : 0
@@ -37,6 +37,9 @@ export function AccountDialog({ account, onClose }: { account?: Account; onClose
   const [due, setDue] = useState(
     terms ? String(terms.due.kind === 'after' ? terms.due.days : terms.due.day) : '20',
   )
+  const [rate, setRate] = useState(account?.debt ? minorToText(account.debt.annualRateBp) : '')
+  const [minimum, setMinimum] = useState(account?.debt ? minorToText(account.debt.minPaymentMinor) : '')
+  const [payDay, setPayDay] = useState(account?.debt?.payDay ? String(account.debt.payDay) : '')
   const [errors, setErrors] = useState<Errors>({})
   const debt = isDebt(type)
   const hasMovements =
@@ -66,6 +69,24 @@ export function AccountDialog({ account, onClose }: { account?: Account; onClose
           due: dueKind === 'after' ? { kind: 'after', days: dueNumber } : { kind: 'fixed', day: dueNumber },
         }
     }
+    let terms: Account['debt'] = null
+    if (debt && (rate.trim() || minimum.trim() || (type === 'loan' && payDay.trim()))) {
+      // "45.5" se lee igual que un monto: 4550 puntos base.
+      const annualRateBp = parseMoney(rate.replace('%', ''))
+      const minPaymentMinor = parseMoney(minimum)
+      const day = type === 'loan' ? parseDay(payDay, 31) : null
+      if (annualRateBp === null || annualRateBp > 100_000) next.rate = 'Un porcentaje como 45.5.'
+      if (!minPaymentMinor) next.minimum = 'Escribe el pago mínimo de cada mes.'
+      if (type === 'loan' && !day) next.payDay = 'Un día del 1 al 31.'
+      if (annualRateBp !== null && minPaymentMinor)
+        terms = {
+          annualRateBp,
+          minPaymentMinor,
+          payDay: day,
+          // Otro día de pago empieza de nuevo: no debe inventar atrasos.
+          since: account?.debt?.payDay === day ? account.debt.since : today,
+        }
+    }
     setErrors(next)
     if (amount === null || Object.keys(next).length) return
     try {
@@ -81,6 +102,7 @@ export function AccountDialog({ account, onClose }: { account?: Account; onClose
         isDemo: account?.isDemo ?? false,
         createdAt: account?.createdAt ?? new Date().toISOString(),
         card,
+        debt: terms,
       })
       // Pide al navegador que no borre los datos por falta de uso.
       void navigator.storage?.persist?.()
@@ -169,6 +191,33 @@ export function AccountDialog({ account, onClose }: { account?: Account; onClose
             </Field>
             <p className="text-muted col-span-2 text-sm">
               Con estos datos la app calcula tu pago y tus MSI. Puedes agregarlos después.
+            </p>
+          </fieldset>
+        )}
+        {debt && (
+          <fieldset className="border-line grid grid-cols-2 items-start gap-3 border-t pt-3">
+            <legend className="sr-only">Costo de la deuda</legend>
+            <Field label="Tasa anual (%)" error={errors.rate} hint="La ordinaria, sin IVA.">
+              {(p) => (
+                <input {...p} inputMode="decimal" autoComplete="off" placeholder="45.5" className="control" value={rate} onChange={(e) => setRate(e.target.value)} />
+              )}
+            </Field>
+            <Field label="Pago mínimo mensual" error={errors.minimum}>
+              {(p) => (
+                <input {...p} inputMode="decimal" autoComplete="off" className="control" value={minimum} onChange={(e) => setMinimum(e.target.value)} />
+              )}
+            </Field>
+            {type === 'loan' && (
+              <Field label="Día de pago" error={errors.payDay}>
+                {(p) => (
+                  <input {...p} inputMode="numeric" autoComplete="off" placeholder="5" className="control" value={payDay} onChange={(e) => setPayDay(e.target.value)} />
+                )}
+              </Field>
+            )}
+            <p className="text-muted col-span-2 text-sm">
+              {type === 'loan'
+                ? 'Agrega el pago a tus próximos pagos y permite comparar estrategias. Es opcional.'
+                : 'Solo si no pagas el total cada mes. Sirve para comparar estrategias en Plan → Deudas.'}
             </p>
           </fieldset>
         )}

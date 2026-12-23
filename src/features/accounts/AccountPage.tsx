@@ -17,6 +17,7 @@ import { useFinance } from '../data'
 import { ACCOUNT_TYPES, count } from '../labels'
 import { TransactionRow } from '../transactions/TransactionRow'
 import { CardSection } from './CardSection'
+import { LoanSection } from './LoanSection'
 import { AccountDialog } from './AccountDialog'
 
 const PARTS: Record<BalancePart['key'], string> = {
@@ -96,6 +97,8 @@ export function AccountPage() {
       </div>
 
       {account.type === 'credit' && <CardSection card={account} onConfigure={() => setPanel('edit')} />}
+
+      {account.type === 'loan' && <LoanSection loan={account} onConfigure={() => setPanel('edit')} />}
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
         <section aria-labelledby="explain">

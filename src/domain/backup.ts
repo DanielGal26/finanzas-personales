@@ -1,16 +1,20 @@
 import { z } from 'zod'
 import {
   accountSchema,
+  allocationSchema,
   budgetSchema,
   cardStatementSchema,
   categorySchema,
   fxRateSchema,
+  goalSchema,
   installmentPlanSchema,
   isCategorized,
+  jobSchema,
   recurringOccurrenceSchema,
   recurringRuleSchema,
   SCHEMA_VERSION,
   settingsSchema,
+  shiftSchema,
   tagSchema,
   transactionSchema,
 } from './schema'
@@ -29,6 +33,10 @@ export const backupDataSchema = z.strictObject({
   rules: z.array(recurringRuleSchema),
   occurrences: z.array(recurringOccurrenceSchema),
   budgets: z.array(budgetSchema),
+  jobs: z.array(jobSchema),
+  shifts: z.array(shiftSchema),
+  goals: z.array(goalSchema),
+  allocations: z.array(allocationSchema),
   settings: settingsSchema,
 })
 export type BackupData = z.infer<typeof backupDataSchema>
@@ -65,6 +73,19 @@ function migrate(raw: unknown, version: number): unknown {
       rules: [],
       occurrences: [],
       budgets: [],
+    }
+  }
+  if (version < 3 && typeof data === 'object' && data !== null) {
+    const accounts = 'accounts' in data && Array.isArray(data.accounts) ? data.accounts : []
+    const settings = 'settings' in data && typeof data.settings === 'object' ? data.settings : {}
+    data = {
+      ...data,
+      accounts: accounts.map((a: object) => ({ ...a, debt: null })),
+      jobs: [],
+      shifts: [],
+      goals: [],
+      allocations: [],
+      settings: { ...settings, manualIncomeMinor: null, extraDebtMinor: 0 },
     }
   }
   return data
@@ -116,6 +137,10 @@ function findBrokenReference(data: BackupData): string | null {
     data.rules,
     data.occurrences,
     data.budgets,
+    data.jobs,
+    data.shifts,
+    data.goals,
+    data.allocations,
     data.fxRates.map((r) => ({ id: r.date })),
   ]
   if (lists.some((list) => ids(list).size !== list.length))
@@ -156,6 +181,15 @@ function findBrokenReference(data: BackupData): string | null {
     return 'El respaldo tiene un recurrente con datos que no existen.'
   if (data.budgets.some((b) => b.categoryId && !categories.has(b.categoryId)))
     return 'El respaldo tiene un presupuesto de una categoría que no existe.'
+  const jobs = ids(data.jobs)
+  if (
+    data.jobs.some((j) => j.ruleId && !rules.has(j.ruleId)) ||
+    data.shifts.some((s) => !jobs.has(s.jobId))
+  )
+    return 'El respaldo tiene un trabajo o un turno con datos que no existen.'
+  const goals = ids(data.goals)
+  if (data.allocations.some((a) => !goals.has(a.goalId) || !accounts.has(a.accountId)))
+    return 'El respaldo tiene dinero apartado sin su meta o su cuenta.'
   return null
 }
 
