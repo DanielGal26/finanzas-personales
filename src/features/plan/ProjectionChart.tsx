@@ -1,14 +1,10 @@
 import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatDay } from '../../domain/dates'
 import type { ProjectionPoint } from '../../domain/projection'
+import { axisLabel, axisTick } from '../../ui/chart'
 import { Money } from '../../ui/Money'
 
-const compact = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', notation: 'compact', maximumFractionDigits: 1 })
-// Solo para dibujar: los cálculos ya terminaron en centavos.
-const axisLabel = (minor: number) => compact.format(minor / 100)
-
 export default function ProjectionChart({ points, lowest, today }: { points: ProjectionPoint[]; lowest: ProjectionPoint; today: string }) {
-  const tick = { fill: 'var(--c-muted)', fontSize: 12 }
   return (
     <ResponsiveContainer width="100%" height={260}>
       <AreaChart data={points} margin={{ top: 12, right: 12, bottom: 0, left: 0 }} title="Saldo proyectado por día">
@@ -16,12 +12,12 @@ export default function ProjectionChart({ points, lowest, today }: { points: Pro
         <XAxis
           dataKey="date"
           tickFormatter={(date: string) => formatDay(date, today)}
-          tick={tick}
+          tick={axisTick}
           tickLine={false}
           axisLine={false}
           minTickGap={36}
         />
-        <YAxis tickFormatter={axisLabel} tick={tick} tickLine={false} axisLine={false} width={56} />
+        <YAxis tickFormatter={axisLabel} tick={axisTick} tickLine={false} axisLine={false} width={56} />
         <Tooltip
           cursor={{ stroke: 'var(--c-control)', strokeWidth: 1 }}
           content={({ active, payload }) => {

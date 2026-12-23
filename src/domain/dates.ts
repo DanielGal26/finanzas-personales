@@ -52,6 +52,8 @@ const monthFormat = new Intl.DateTimeFormat('es-MX', {
   timeZone: 'UTC',
 })
 
+const shortMonthFormat = new Intl.DateTimeFormat('es-MX', { month: 'short', timeZone: 'UTC' })
+
 export function formatDay(iso: string, today: string): string {
   if (iso === today) return 'Hoy'
   if (iso === addDays(today, -1)) return 'Ayer'
@@ -62,4 +64,5 @@ export function formatDay(iso: string, today: string): string {
     : fullFormat.format(toUtc(iso))
 }
 export const formatFullDate = (iso: string) => fullFormat.format(toUtc(iso))
+export const formatShortMonth = (month: string) => shortMonthFormat.format(toUtc(`${month}-01`))
 export const formatMonth = (month: string) => monthFormat.format(toUtc(`${month}-01`))

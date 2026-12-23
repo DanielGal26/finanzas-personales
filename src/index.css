@@ -15,6 +15,9 @@
   --c-positive: light-dark(#1c6b3c, #7fd39e);
   --c-danger: light-dark(#a62b1f, #ff9c8f);
   --c-warn: light-dark(#7a5200, #f0c05a);
+  /* Series de gráficas, validadas para daltonismo sobre cada fondo. */
+  --c-series-1: light-dark(#007f9b, #0fa3b3);
+  --c-series-2: light-dark(#b8651b, #c97b3a);
 }
 :root[data-theme='light'] {
   color-scheme: light;

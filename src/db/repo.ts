@@ -11,9 +11,11 @@ import {
   allocationSchema,
   budgetSchema,
   cardStatementSchema,
+  categoryRuleSchema,
   categorySchema,
   fxRateSchema,
   goalSchema,
+  importBatchSchema,
   installmentPlanSchema,
   isCategorized,
   isDebt,
@@ -27,8 +29,10 @@ import {
   type Allocation,
   type Budget,
   type Category,
+  type CategoryRule,
   type FxRate,
   type Goal,
+  type ImportBatch,
   type InstallmentPlan,
   type Job,
   type RecurringOccurrence,
@@ -132,6 +136,7 @@ export async function reconcile(accountId: string, realMinor: number, today: str
           payee: '',
           note: 'Conciliación con el saldo real',
           tagIds: [],
+          importId: null,
           rateMicros: null,
           createdAt: now,
           updatedAt: now,
@@ -222,12 +227,13 @@ const markDeleted = (ids: string[], deletedAt: string | null) =>
 export const deleteTransactions = (ids: string[]) => markDeleted(ids, nowIso())
 export const restoreTransactions = (ids: string[]) => markDeleted(ids, null)
 export const emptyTrash = () =>
-  db.transaction('rw', db.transactions, db.plans, db.occurrences, async () => {
+  db.transaction('rw', db.transactions, db.plans, db.occurrences, db.imports, async () => {
     const ids = await db.transactions.filter((tx) => tx.deletedAt !== null).primaryKeys()
     await db.plans.where('transactionId').anyOf(ids).delete()
     // Sin su movimiento, la ocurrencia vuelve a estar pendiente.
     await db.occurrences.where('transactionId').anyOf(ids).delete()
     await db.transactions.bulkDelete(ids)
+    await dropEmptyImports()
   })
 
 /** Cambia la categoría donde aplica (mismo tipo, sin dividir). Devuelve cuántos cambió. */
@@ -408,6 +414,33 @@ export async function setCategoryArchived(id: string, archived: boolean) {
   await db.categories.filter((c) => c.id === id || c.parentId === id).modify({ archivedAt })
 }
 
+// ── Reglas e importaciones ──────────────────────────────────────────────
+
+export const saveCategoryRule = async (rule: CategoryRule) => {
+  await db.categoryRules.put(categoryRuleSchema.parse(rule))
+}
+export const deleteCategoryRule = (id: string) => db.categoryRules.delete(id)
+
+/** Guarda un archivo completo o nada. */
+export const saveImport = (batch: ImportBatch, txs: Transaction[]) =>
+  db.transaction('rw', db.transactions, db.imports, async () => {
+    await db.imports.add(importBatchSchema.parse(batch))
+    await db.transactions.bulkAdd(txs.map((tx) => transactionSchema.parse({ ...tx, importId: batch.id })))
+  })
+
+/** Manda sus movimientos a la papelera. Devuelve los ids para poder recuperarlos. */
+export async function undoImport(id: string) {
+  const ids = await db.transactions.filter((tx) => tx.importId === id && !tx.deletedAt).primaryKeys()
+  await deleteTransactions(ids)
+  return ids
+}
+
+/** Quita las importaciones cuyos movimientos ya no existen. */
+export async function dropEmptyImports() {
+  const used = new Set((await db.transactions.toArray()).map((tx) => tx.importId))
+  await db.imports.filter((batch) => !used.has(batch.id)).delete()
+}
+
 // ── Respaldo ────────────────────────────────────────────────────────────
 
 export async function readAll(): Promise<BackupData> {
@@ -426,6 +459,8 @@ export async function readAll(): Promise<BackupData> {
     shifts: await db.shifts.toArray(),
     goals: await db.goals.toArray(),
     allocations: await db.allocations.toArray(),
+    categoryRules: await db.categoryRules.toArray(),
+    imports: await db.imports.toArray(),
     settings: await getSettings(),
   }))
 }
@@ -455,6 +490,8 @@ export async function replaceAll(data: BackupData) {
     await db.shifts.bulkAdd(data.shifts)
     await db.goals.bulkAdd(data.goals)
     await db.allocations.bulkAdd(data.allocations)
+    await db.categoryRules.bulkAdd(data.categoryRules)
+    await db.imports.bulkAdd(data.imports)
     await db.settings.add(data.settings)
   })
 }
@@ -475,5 +512,7 @@ export const wipeAll = () =>
     shifts: [],
     goals: [],
     allocations: [],
+    categoryRules: [],
+    imports: [],
     settings: defaultSettings(),
   })

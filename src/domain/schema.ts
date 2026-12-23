@@ -5,7 +5,7 @@ import { isIsoDate } from './dates'
 z.config({ jitless: true })
 
 /** Forma de los datos guardados. Cambiarla exige una nueva versión y su migración. */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 const dayOfMonth = z.number().int().min(1).max(31)
@@ -97,6 +97,8 @@ const base = {
   payee: z.string().max(80),
   note: z.string().max(500),
   tagIds: z.array(id),
+  /** Importación de la que viene. */
+  importId: id.nullable(),
   /** Tipo de cambio de esta operación. Nunca se recalcula. */
   rateMicros: rate.nullable(),
   createdAt: instant,
@@ -277,6 +279,38 @@ export const allocationSchema = z.strictObject({
   createdAt: instant,
 })
 
+/** Si el comercio contiene el texto, sugiere la categoría. */
+export const categoryRuleSchema = z.strictObject({
+  id,
+  text: z.string().trim().min(2).max(60),
+  categoryId: id,
+  createdAt: instant,
+})
+
+const column = z.number().int().nonnegative()
+/** Qué columna del CSV es cada dato. */
+export const csvMappingSchema = z.strictObject({
+  headers: z.array(z.string()),
+  date: column,
+  dateOrder: z.enum(['dmy', 'mdy', 'ymd']),
+  payee: column,
+  /** Una sola columna con signo, o una de cargos y otra de abonos. */
+  amount: z.union([
+    z.strictObject({ kind: z.literal('signed'), column, expenseIsPositive: z.boolean() }),
+    z.strictObject({ kind: z.literal('split'), out: column, in: column }),
+  ]),
+  category: column.nullable(),
+})
+
+export const importBatchSchema = z.strictObject({
+  id,
+  fileName: z.string().max(120),
+  accountId: id,
+  /** Se reutiliza en el siguiente archivo con los mismos encabezados. */
+  mapping: csvMappingSchema,
+  createdAt: instant,
+})
+
 export const settingsSchema = z.strictObject({
   id: z.literal('app'),
   theme: z.enum(['system', 'light', 'dark']),
@@ -309,6 +343,9 @@ export type Shift = z.infer<typeof shiftSchema>
 export type NightKind = z.infer<typeof nightKindSchema>
 export type Goal = z.infer<typeof goalSchema>
 export type Allocation = z.infer<typeof allocationSchema>
+export type CategoryRule = z.infer<typeof categoryRuleSchema>
+export type CsvMapping = z.infer<typeof csvMappingSchema>
+export type ImportBatch = z.infer<typeof importBatchSchema>
 export type Settings = z.infer<typeof settingsSchema>
 
 export const isCategorized = (tx: Transaction): tx is CategorizedTransaction => 'splits' in tx

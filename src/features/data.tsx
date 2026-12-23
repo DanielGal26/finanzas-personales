@@ -3,7 +3,7 @@ import { createContext, use, useEffect, useMemo, useState, type ReactNode } from
 import type { Books } from '../domain/available'
 import { latestRate } from '../domain/balances'
 import { toLocalDate } from '../domain/dates'
-import type { Account, Category, FxRate, InstallmentPlan, RecurringRule, Settings, Tag, Transaction } from '../domain/schema'
+import type { Account, Category, CategoryRule, FxRate, ImportBatch, InstallmentPlan, RecurringRule, Settings, Tag, Transaction } from '../domain/schema'
 import { readAll } from '../db/repo'
 
 interface FinanceData {
@@ -17,6 +17,8 @@ interface FinanceData {
   settings: Settings
   rules: RecurringRule[]
   plans: InstallmentPlan[]
+  categoryRules: CategoryRule[]
+  imports: ImportBatch[]
   /** Todo lo que necesitan los cálculos de tarjetas, pagos y presupuestos. */
   books: Books
   today: string
@@ -61,7 +63,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const today = useToday()
   const value = useMemo<FinanceData | null>(() => {
     if (!loaded || 'failed' in loaded) return null
-    const { accounts, categories, tags, fxRates, settings, rules, plans, statements, occurrences, budgets, jobs, shifts, goals, allocations } =
+    const { accounts, categories, tags, fxRates, settings, rules, plans, statements, occurrences, budgets, jobs, shifts, goals, allocations, categoryRules, imports } =
       loaded.data
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'es-MX')
     const transactions = loaded.data.transactions.filter((tx) => !tx.deletedAt)
@@ -76,6 +78,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       settings,
       rules: rules.sort(byName),
       plans,
+      categoryRules: categoryRules.sort((a, b) => a.text.localeCompare(b.text, 'es-MX')),
+      imports: imports.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       books: {
         accounts,
         categories,

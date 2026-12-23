@@ -1,11 +1,13 @@
-import { ListFilter, Search, SquareCheck, X } from 'lucide-react'
+import { Download, FileUp, ListFilter, Search, SquareCheck, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { exportCsv } from '../../domain/csv'
 import { formatDay } from '../../domain/dates'
 import { formatMoney } from '../../domain/money'
 import { byNewest, filterTransactions, summarize, type Filters } from '../../domain/reports'
 import type { Transaction, TransactionKind } from '../../domain/schema'
 import { addTag, deleteTransactions, restoreTransactions, setCategory } from '../../db/repo'
+import { downloadFile } from '../../ui/download'
 import { Dialog } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
 import { useToast } from '../../ui/toast'
@@ -226,6 +228,21 @@ export function TransactionsPage() {
           <p className="text-muted text-sm" role="status">
             {count(found.length, 'movimiento', 'movimientos')} · {totals}
           </p>
+          <div className="flex flex-wrap gap-x-5">
+            <button
+              type="button"
+              className="link inline-flex min-h-11 items-center gap-1.5 text-sm"
+              disabled={found.length === 0}
+              onClick={() =>
+                downloadFile(`finanzas-movimientos-${today}.csv`, exportCsv(found, { accounts, categories, tags }), 'text/csv;charset=utf-8')
+              }
+            >
+              <Download size={16} aria-hidden /> Exportar CSV
+            </button>
+            <Link to="/ajustes/importar" className="link inline-flex min-h-11 items-center gap-1.5 text-sm">
+              <FileUp size={16} aria-hidden /> Importar CSV
+            </Link>
+          </div>
           {found.length === 0 && (
             <p className="py-8 text-center">Nada coincide con tu búsqueda. Prueba con menos filtros.</p>
           )}

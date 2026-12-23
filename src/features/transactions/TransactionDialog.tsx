@@ -12,6 +12,7 @@ import {
   type DraftKind,
 } from '../../domain/draft'
 import { formatMoney, minorToText, parseMoney, rateToText, type Currency } from '../../domain/money'
+import { suggestCategory } from '../../domain/rules'
 import { byNewest, frequentCategories } from '../../domain/reports'
 import { isCategorized, type Category, type Transaction } from '../../domain/schema'
 import { deleteTransactions, newId, restoreTransactions, saveTransaction, UserError } from '../../db/repo'
@@ -69,7 +70,7 @@ function AdjustmentDialog({ tx, onClose }: { tx: Transaction; onClose: () => voi
 
 function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: () => void }) {
   const data = useFinance()
-  const { accounts, categories, tags, transactions, rate, settings, today, accountById, plans, books } = data
+  const { accounts, categories, tags, transactions, rate, settings, today, accountById, plans, books, categoryRules } = data
   const notify = useToast()
   const remove = useDelete(onClose)
   const editing = 'edit' in target ? target.edit : null
@@ -78,6 +79,8 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
   const formRef = useRef<HTMLFormElement>(null)
   const saving = useRef(false)
   const splitsId = useId()
+  /** Categoría puesta por una regla; elegir otra a mano tiene prioridad. */
+  const suggested = useRef('')
 
   const active = accounts.filter(
     (a) =>
@@ -145,6 +148,11 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
       refundOfId: '',
     })
   }
+  const changePayee = (payee: string) => {
+    if (isTransfer || isSplit || (selected && selected !== suggested.current)) return set({ payee })
+    suggested.current = suggestCategory(payee, categoryKind, categoryRules, categories) ?? ''
+    set({ payee, splits: [{ categoryId: suggested.current, amountText: '' }] })
+  }
   const setSplit = (index: number, change: Partial<Draft['splits'][number]>) =>
     set({ splits: draft.splits.map((s, i) => (i === index ? { ...s, ...change } : s)) })
 
@@ -154,7 +162,7 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
     const result = buildTransaction(
       draft,
       { accounts, categories, now: new Date().toISOString() },
-      { id, tagIds: [], ...(editing ? { createdAt: editing.createdAt } : {}) },
+      { id, tagIds: [], ...(editing ? { createdAt: editing.createdAt, importId: editing.importId } : {}) },
     )
     if (!result.ok) {
       // Enfoca en el mismo paso: si llegara después, desviaría lo que ya se está tecleando.
@@ -412,7 +420,7 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
               className="control"
               maxLength={80}
               value={draft.payee}
-              onChange={(e) => set({ payee: e.target.value })}
+              onChange={(e) => changePayee(e.target.value)}
             />
           )}
         </Field>

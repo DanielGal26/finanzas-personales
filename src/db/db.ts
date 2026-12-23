@@ -5,8 +5,10 @@ import type {
   Budget,
   CardStatement,
   Category,
+  CategoryRule,
   FxRate,
   Goal,
+  ImportBatch,
   InstallmentPlan,
   Job,
   RecurringOccurrence,
@@ -33,6 +35,8 @@ export class FinanceDb extends Dexie {
   shifts!: EntityTable<Shift, 'id'>
   goals!: EntityTable<Goal, 'id'>
   allocations!: EntityTable<Allocation, 'id'>
+  categoryRules!: EntityTable<CategoryRule, 'id'>
+  imports!: EntityTable<ImportBatch, 'id'>
 
   constructor() {
     super('finanzas-personales')
@@ -65,6 +69,9 @@ export class FinanceDb extends Dexie {
         await tx.table('accounts').toCollection().modify({ debt: null })
         await tx.table('settings').toCollection().modify({ manualIncomeMinor: null, extraDebtMinor: 0 })
       })
+    this.version(4)
+      .stores({ categoryRules: 'id, categoryId', imports: 'id' })
+      .upgrade((tx) => tx.table('transactions').toCollection().modify({ importId: null }))
     this.on('populate', (tx) => {
       void tx.table('categories').bulkAdd(defaultCategories())
       void tx.table('settings').add(defaultSettings())

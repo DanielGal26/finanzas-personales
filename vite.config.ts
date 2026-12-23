@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { serviceWorker } from './service-worker.ts'
 
 // El sitio publicado no puede contactar a ningún otro servidor.
 const csp = {
@@ -21,7 +22,7 @@ const csp = {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), csp],
+  plugins: [react(), tailwindcss(), csp, serviceWorker()],
   // Todo como archivo: la política de seguridad no admite fuentes incrustadas.
   build: { assetsInlineLimit: 0, chunkSizeWarningLimit: 700 },
   test: { include: ['src/**/*.test.ts'], env: { TZ: 'America/Mexico_City' } },

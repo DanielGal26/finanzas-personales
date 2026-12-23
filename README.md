@@ -2,7 +2,7 @@
 
 App web para saber cuánto dinero tienes, registrar gastos en segundos y ver en qué se va. Todo se guarda en tu dispositivo: no hay cuentas, servidor ni rastreo.
 
-**Estado: Fase 3 de 4.** Incluye cuentas, movimientos, dólares, vales, tarjetas, meses sin intereses, recurrentes, presupuestos, "Disponible para gastar", turnos, metas, deudas, proyección y respaldo. Faltan CSV, reportes, cifrado y uso sin internet (Fase 4).
+Funciona sin internet después de abrirla una vez y se puede instalar en el celular.
 
 ## Instalar
 
@@ -29,9 +29,21 @@ Abre la dirección que aparece en la terminal. Para probar en tu celular conecta
 8. En **Plan → Metas**, aparta dinero. No cambia de cuenta, pero deja de contar como disponible.
 9. En **Plan → Deudas**, compara bola de nieve contra avalancha. Antes captura la tasa y el pago mínimo en cada tarjeta o préstamo.
 10. **Plan → Proyección** muestra tu saldo a 30, 60 y 90 días y avisa si quedará negativo.
-11. Si el saldo no coincide con tu banco, abre la cuenta y toca **Conciliar**.
+11. En **Reportes** (en celular, desde Inicio) compara meses, categorías, tasa de ahorro y patrimonio neto. Toca una cifra para ver sus movimientos.
+12. En **Ajustes → Reglas de categoría**, escribe por ejemplo "OXXO" → Tienda. Se aplica al registrar y al importar.
+13. Si el saldo no coincide con tu banco, abre la cuenta y toca **Conciliar**.
 
 ¿Quieres verla antes con datos? En la pantalla inicial elige **Ver con datos de ejemplo**. Se borran desde el aviso superior.
+
+### Importar y exportar CSV
+
+1. Descarga los movimientos de tu banco en CSV. Si es un archivo de Excel, guárdalo primero como CSV.
+2. En **Ajustes → Importar CSV**, elige la cuenta y el archivo.
+3. Revisa las columnas y la vista previa. Lo que parece ya registrado viene sin marcar.
+4. Los pagos de tarjeta, retiros y traspasos cámbialos de "Gasto" a **Transferencia**, para no contarlos doble.
+5. Importa. Si algo salió mal, usa **Deshacer** en el aviso o en la misma pantalla.
+
+Para exportar, filtra lo que quieras en **Movimientos** y toca **Exportar CSV**. Ese archivo no sustituye al respaldo: no incluye cuentas, metas ni presupuestos.
 
 ### Cómo se calcula "Disponible para gastar"
 
@@ -41,18 +53,32 @@ Lo que cargas a la tarjeta se descuenta en la fecha límite de su pago, no antes
 
 ## Respaldar
 
-Tus datos viven solo en el navegador donde los capturas. Si borras los datos del sitio, cambias de dispositivo o de dirección, solo un respaldo los recupera.
+Tus datos viven solo en el navegador donde los capturas. Si borras los datos del sitio, cambias de dispositivo o de dirección, solo un respaldo los recupera. La app te lo recuerda cada 14 días.
 
 - **Ajustes → Descargar respaldo** genera un archivo JSON. Guárdalo fuera del dispositivo.
+- **Cifrar con contraseña** lo protege con AES-256. Si olvidas la contraseña, nadie puede recuperar ese archivo.
 - **Ajustes → Restaurar** valida el archivo y compara antes de reemplazar.
 
-El archivo todavía no está cifrado: cualquiera que lo abra puede leerlo. No lo subas a este repositorio, que es público.
+Nunca subas un respaldo ni un CSV a este repositorio: es público.
 
 ## Publicar
 
-`npm run build` genera una carpeta `dist/` que funciona en cualquier hospedaje estático con HTTPS. En Cloudflare Pages, conecta el repositorio con el comando `npm run build` y la carpeta de salida `dist`.
+`npm run build` genera una carpeta `dist/` que funciona en cualquier hospedaje estático con HTTPS. Sin HTTPS no hay instalación, cifrado ni uso sin internet.
 
-Elige una dirección definitiva antes de capturar datos reales. Las direcciones de vista previa guardan datos por separado.
+En [Cloudflare Pages](https://pages.cloudflare.com):
+
+1. Crea un proyecto y conecta este repositorio.
+2. Comando de compilación: `npm run build`. Carpeta de salida: `dist`.
+3. Publica y abre la dirección `https://….pages.dev` en tu celular.
+
+Elige una dirección definitiva antes de capturar datos reales: cada dirección guarda los suyos por separado, incluidas las de vista previa. Cualquiera puede abrir la página, pero solo verá una app vacía.
+
+### Instalar en el celular
+
+- **Android (Chrome):** Ajustes → **Instalar app**, o el menú del navegador.
+- **iPhone (Safari):** Compartir → **Agregar a inicio**. La app instalada guarda sus datos aparte de Safari: instálala antes de capturar, o pásalos con un respaldo.
+
+Cuando publiques una versión nueva, la app avisa y te deja actualizar. Tus datos se conservan.
 
 ## Verificar
 

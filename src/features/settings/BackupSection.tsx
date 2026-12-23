@@ -1,22 +1,26 @@
-import { Download, Upload } from 'lucide-react'
+import { Download, TriangleAlert, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { latestRate, liquidity } from '../../domain/balances'
 import { parseBackup, type BackupData } from '../../domain/backup'
+import { canEncrypt, decryptText, encryptText, isEncrypted, MIN_PASSWORD } from '../../domain/cipher'
 import { formatDay, formatFullDate, toLocalDate } from '../../domain/dates'
 import { formatMoney } from '../../domain/money'
 import { exportBackup, readAll, replaceAll, updateSettings } from '../../db/repo'
 import { Confirm } from '../../ui/Confirm'
+import { Dialog } from '../../ui/Dialog'
+import { downloadFile } from '../../ui/download'
+import { Field } from '../../ui/Field'
 import { useToast } from '../../ui/toast'
 import { useFinance } from '../data'
 
-async function downloadBackup() {
+async function downloadBackup(password: string | null) {
   const { exportedAt, text } = await exportBackup()
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `finanzas-respaldo-${toLocalDate(new Date(exportedAt))}.json`
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  const day = toLocalDate(new Date(exportedAt))
+  downloadFile(
+    `finanzas-respaldo-${password === null ? '' : 'cifrado-'}${day}.json`,
+    password === null ? text : await encryptText(text, password),
+    'application/json',
+  )
   await updateSettings({ lastBackupAt: exportedAt })
 }
 
@@ -32,12 +36,42 @@ export function BackupSection() {
   const input = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<Preview | null>(null)
   const [error, setError] = useState('')
+  const [locked, setLocked] = useState<string | null>(null)
+  const [encrypt, setEncrypt] = useState(false)
+  const [password, setPassword] = useState('')
+  const [repeated, setRepeated] = useState('')
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
   const last = settings.lastBackupAt && toLocalDate(new Date(settings.lastBackupAt))
+
+  const download = async () => {
+    setError('')
+    if (encrypt && [...password].length < MIN_PASSWORD) return setProblem(`Usa al menos ${MIN_PASSWORD} caracteres.`)
+    if (encrypt && password !== repeated) return setProblem('Las contraseñas no coinciden.')
+    setBusy(true)
+    try {
+      await downloadBackup(encrypt ? password : null)
+      setPassword('')
+      setRepeated('')
+      notify('Respaldo generado. Confirma que quedó en tus descargas.')
+    } catch (e) {
+      console.error(e)
+      setError('No se pudo crear el respaldo.')
+    }
+    setBusy(false)
+  }
 
   const choose = async (file: File | undefined) => {
     setError('')
     if (!file) return
-    const parsed = parseBackup(await file.text())
+    const text = await file.text()
+    if (!isEncrypted(text)) return review(text)
+    if (canEncrypt()) setLocked(text)
+    else setError('Para abrir un respaldo cifrado, usa la app en una dirección HTTPS.')
+  }
+
+  const review = async (text: string) => {
+    const parsed = parseBackup(text)
     if (!parsed.ok) setError(`${parsed.error} Tus datos actuales no cambiaron.`)
     else
       setPreview({ exportedAt: parsed.exportedAt, incoming: parsed.data, current: await readAll() })
@@ -52,20 +86,48 @@ export function BackupSection() {
       </p>
       <p className="text-muted text-sm">
         {last ? `Último respaldo: ${formatDay(last, today).toLowerCase()}.` : 'Aún no has hecho un respaldo.'}{' '}
-        El archivo no está cifrado: no lo compartas.
+        {!encrypt && 'Sin contraseña, cualquiera que abra el archivo puede leerlo.'}
       </p>
+      <label className="flex min-h-11 items-center gap-2">
+        <input
+          type="checkbox"
+          className="accent-accent size-5"
+          checked={encrypt}
+          disabled={!canEncrypt()}
+          onChange={(e) => {
+            setEncrypt(e.target.checked)
+            setProblem('')
+          }}
+        />
+        Cifrar con contraseña
+      </label>
+      {!canEncrypt() && <p className="text-muted text-sm">El cifrado requiere abrir la app en una dirección HTTPS.</p>}
+      {encrypt && (
+        <div className="space-y-3">
+          <p className="flex gap-2">
+            <TriangleAlert size={18} aria-hidden className="text-warn mt-0.5 shrink-0" />
+            <span>Si olvidas la contraseña, nadie puede recuperar ese respaldo. No uses la de tu banco.</span>
+          </p>
+          <Field label="Contraseña del respaldo" hint={`Mínimo ${MIN_PASSWORD} caracteres.`}>
+            {(p) => (
+              <input {...p} type="password" autoComplete="new-password" className="control" value={password} onChange={(e) => { setPassword(e.target.value); setProblem('') }} />
+            )}
+          </Field>
+          <Field label="Repite la contraseña" error={problem}>
+            {(p) => (
+              <input {...p} type="password" autoComplete="new-password" className="control" value={repeated} onChange={(e) => { setRepeated(e.target.value); setProblem('') }} />
+            )}
+          </Field>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() =>
-            void downloadBackup().then(
-              () => notify('Respaldo generado. Confirma que quedó en tus descargas.'),
-              () => setError('No se pudo crear el respaldo.'),
-            )
-          }
+          disabled={busy}
+          onClick={() => void download()}
         >
-          <Download size={16} aria-hidden /> Descargar respaldo
+          <Download size={16} aria-hidden /> {busy ? 'Preparando…' : 'Descargar respaldo'}
         </button>
         <button type="button" className="btn btn-quiet" onClick={() => input.current?.click()}>
           <Upload size={16} aria-hidden /> Restaurar
@@ -86,6 +148,16 @@ export function BackupSection() {
         <p role="alert" className="text-danger text-sm">
           {error}
         </p>
+      )}
+      {locked && (
+        <UnlockDialog
+          text={locked}
+          onClose={() => setLocked(null)}
+          onOpen={(text) => {
+            setLocked(null)
+            void review(text)
+          }}
+        />
       )}
       {preview && (
         <Confirm
@@ -108,6 +180,51 @@ export function BackupSection() {
   )
 }
 
+function UnlockDialog({ text, onOpen, onClose }: { text: string; onOpen: (text: string) => void; onClose: () => void }) {
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async () => {
+    setBusy(true)
+    const opened = await decryptText(text, password)
+    setBusy(false)
+    if (opened === null) setError('La contraseña no es correcta o el archivo está dañado. Tus datos actuales no cambiaron.')
+    else onOpen(opened)
+  }
+  return (
+    <Dialog title="Respaldo cifrado" onClose={onClose}>
+      <form
+        noValidate
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void submit()
+        }}
+      >
+        <Field label="Contraseña con la que lo cifraste" error={error}>
+          {(p) => (
+            <input
+              {...p}
+              data-autofocus
+              type="password"
+              autoComplete="off"
+              className="control"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value)
+                setError('')
+              }}
+            />
+          )}
+        </Field>
+        <button type="submit" className="btn btn-primary w-full" disabled={busy || !password}>
+          {busy ? 'Abriendo…' : 'Abrir respaldo'}
+        </button>
+      </form>
+    </Dialog>
+  )
+}
+
 function Comparison({ current, incoming }: Preview) {
   const { today } = useFinance()
   const rows: [string, (d: BackupData) => string][] = [
@@ -117,6 +234,7 @@ function Comparison({ current, incoming }: Preview) {
     ['Presupuestos', (d) => String(new Set(d.budgets.map((b) => `${b.scope}:${b.categoryId}`)).size)],
     ['Turnos', (d) => String(d.shifts.length)],
     ['Metas', (d) => String(d.goals.length)],
+    ['Reglas', (d) => String(d.categoryRules.length)],
     ['Categorías', (d) => String(d.categories.length)],
     [
       'Saldo líquido',

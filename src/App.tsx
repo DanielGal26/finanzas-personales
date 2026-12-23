@@ -1,11 +1,13 @@
-import { ArrowLeftRight, CalendarDays, House, Plus, Settings, Wallet } from 'lucide-react'
+import { ArrowLeftRight, CalendarDays, ChartColumn, House, Plus, Settings, Wallet } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router'
 import { AccountPage } from './features/accounts/AccountPage'
 import { AccountsPage } from './features/accounts/AccountsPage'
 import { CaptureContext, type CaptureTarget } from './features/capture'
 import { useFinance } from './features/data'
+import { ImportPage } from './features/exchange/ImportPage'
 import { HomePage } from './features/home/HomePage'
+import { ReportsPage } from './features/reports/ReportsPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { DemoBanner } from './features/settings/DemoSection'
 import { DebtsPage } from './features/plan/DebtsPage'
@@ -16,6 +18,7 @@ import { BudgetsPage } from './features/plan/BudgetsPage'
 import { PaymentsPage } from './features/plan/PaymentsPage'
 import { TransactionDialog } from './features/transactions/TransactionDialog'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
+import { activateUpdate, usePwa } from './pwa'
 
 interface NavLinkItem {
   to: string
@@ -28,7 +31,8 @@ const LINKS: NavLinkItem[] = [
   { to: '/movimientos', label: 'Movimientos', icon: ArrowLeftRight },
   { to: '/plan', label: 'Plan', icon: CalendarDays },
   { to: '/cuentas', label: 'Cuentas', icon: Wallet },
-  // En celular se abre desde Inicio.
+  // En celular se abren desde Inicio.
+  { to: '/reportes', label: 'Reportes', icon: ChartColumn, desktopOnly: true },
   { to: '/ajustes', label: 'Ajustes', icon: Settings, desktopOnly: true },
 ]
 
@@ -46,6 +50,19 @@ function NavItem({ to, label, icon: Icon, desktopOnly }: NavLinkItem) {
       <Icon size={20} aria-hidden />
       {label}
     </NavLink>
+  )
+}
+
+function UpdateBanner() {
+  const { update } = usePwa()
+  if (!update) return null
+  return (
+    <div role="status" className="bg-tint mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg px-4 py-2 text-sm">
+      <span>Hay una versión nueva de la app.</span>
+      <button type="button" className="link min-h-11" onClick={activateUpdate}>
+        Actualizar ahora
+      </button>
+    </div>
   )
 }
 
@@ -88,6 +105,7 @@ export function App() {
           ))}
         </nav>
         <main className="mx-auto w-full max-w-5xl px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-10 md:py-8">
+          <UpdateBanner />
           <DemoBanner />
           <Routes>
             <Route path="/" element={<HomePage />} />
@@ -100,7 +118,9 @@ export function App() {
             <Route path="/plan/metas" element={<GoalsPage />} />
             <Route path="/plan/deudas" element={<DebtsPage />} />
             <Route path="/plan/proyeccion" element={<ProjectionPage />} />
+            <Route path="/reportes" element={<ReportsPage />} />
             <Route path="/ajustes" element={<SettingsPage />} />
+            <Route path="/ajustes/importar" element={<ImportPage />} />
             <Route
               path="*"
               element={

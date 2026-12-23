@@ -137,7 +137,7 @@ src/ui/        componentes compartidos
 e2e/           Playwright
 ```
 
-`domain` no puede importar React ni Dexie; lo verifica ESLint. Bibliotecas adicionales: React Router, dexie-react-hooks, Papa Parse, vite-plugin-pwa, fake-indexeddb y axe para accesibilidad.
+`domain` no puede importar React ni Dexie; lo verifica ESLint. Bibliotecas adicionales: React Router, dexie-react-hooks, Papa Parse, fake-indexeddb y axe para accesibilidad. El service worker es propio (ver `planes/fase-4.md`).
 
 **Respaldo.** JSON con versión de formato y esquema. Restaurar: validar → migrar → vista previa de conteos y saldos → confirmar → reemplazo en una sola transacción. Si algo falla, los datos actuales quedan intactos. Cifrado opcional: AES-GCM de 256 bits, PBKDF2-SHA-256 con 600,000 iteraciones, sal e IV aleatorios. Una contraseña olvidada no se puede recuperar.
 

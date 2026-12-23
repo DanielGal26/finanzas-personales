@@ -15,6 +15,7 @@ App web estática para un solo usuario en México. Interfaz en español (es-MX),
 - `src/db/`: Dexie (`db.ts`), escrituras (`repo.ts`), ejemplo (`demo.ts`). Los `UserError` se muestran tal cual.
 - `src/features/`: pantallas. `data.tsx` carga todo en memoria; las pantallas leen con `useFinance()`.
 - `src/ui/`: piezas compartidas.
+- `service-worker.ts`: genera `dist/sw.js` al compilar con la lista de archivos. En desarrollo no hay service worker.
 
 ## Reglas financieras
 
@@ -32,6 +33,9 @@ App web estática para un solo usuario en México. Interfaz en español (es-MX),
 - El turno guarda su tarifa y extra. Los periodos de pago se calculan desde la regla ligada al trabajo.
 - Ingreso conservador: 3 meses completos más bajos de los últimos 6; con menos de 3, monto manual.
 - La proyección parte de `obligations()` y el gasto cotidiano excluye recurrentes ya presupuestados.
+- CSV: un duplicado es mismo efecto en la cuenta y fecha a 3 días o menos; cada movimiento cubre una fila. Un abono a tarjeta nunca se adivina: la persona elige pago o reembolso.
+- Deshacer una importación manda sus movimientos a la papelera. Editar uno conserva su `importId`.
+- El patrimonio es solo el de hoy: no reconstruir el pasado con el tipo de cambio actual.
 - Vales: siempre aparte del dinero disponible y de los totales de gasto.
 - MSI: mensualidad hacia abajo, sobrante en la última; el crédito se reduce por la compra completa.
 - Si el mes no tiene el día programado, usar el último. Ningún pago se descuenta dos veces.
@@ -44,5 +48,7 @@ Nunca editar una versión publicada de Dexie. Subir `SCHEMA_VERSION`, agregar ot
 
 - Sin red externa, telemetría ni backend. La política de seguridad del build lo bloquea y las E2E lo comprueban.
 - Nunca pedir ni guardar números de tarjeta, NIP, CVV o contraseñas bancarias. El repositorio es público: no subir respaldos ni CSV.
+- `maskCardNumbers` protege comercio, nota y nombre de archivo. Todo texto importado pasa por ahí.
+- El cifrado del respaldo tiene versión (`cipher.ts`): cambiar sus parámetros exige seguir abriendo los anteriores.
 - Sin botones falsos ni funciones simuladas.
 - `@playwright/test` está fijo en 1.63.0 para coincidir con el Chromium del entorno.

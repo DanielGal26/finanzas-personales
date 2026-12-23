@@ -16,7 +16,7 @@ import {
   type Transaction,
 } from '../domain/schema'
 import { db } from './db'
-import { getSettings, updateSettings, UserError } from './repo'
+import { dropEmptyImports, getSettings, updateSettings, UserError } from './repo'
 
 const account = (
   id: string,
@@ -261,6 +261,7 @@ export async function removeDemo() {
     await db.transactions
       .filter((tx) => ids.has(tx.accountId) || (tx.kind === 'transfer' && ids.has(tx.toAccountId)))
       .delete()
+    await dropEmptyImports()
     const rules = db.rules.filter(
       (r) => ids.has(r.accountId) || (r.toAccountId !== null && ids.has(r.toAccountId)),
     )

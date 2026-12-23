@@ -15,6 +15,7 @@ import {
   type Category,
   type Transaction,
 } from './schema'
+import { maskCardNumbers } from './text'
 
 export type DraftKind = 'expense' | 'income' | 'transfer' | 'refund'
 
@@ -66,7 +67,7 @@ export const emptyDraft = (date: string, accountId: string): Draft => ({
 export function buildTransaction(
   draft: Draft,
   ctx: DraftContext,
-  meta: { id: string; tagIds: string[]; createdAt?: string },
+  meta: { id: string; tagIds: string[]; createdAt?: string; importId?: string | null },
 ): DraftResult {
   const errors: DraftErrors = {}
   const entered = parseMoney(draft.amountText)
@@ -80,9 +81,10 @@ export function buildTransaction(
     id: meta.id,
     date: draft.date,
     accountId: account.id,
-    payee: draft.payee.trim(),
-    note: draft.note.trim(),
+    payee: maskCardNumbers(draft.payee.trim()),
+    note: maskCardNumbers(draft.note.trim()),
     tagIds: meta.tagIds,
+    importId: meta.importId ?? null,
     createdAt: meta.createdAt ?? ctx.now,
     updatedAt: ctx.now,
     deletedAt: null,

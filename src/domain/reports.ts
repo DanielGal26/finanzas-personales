@@ -7,6 +7,7 @@ import {
   type Transaction,
   type TransactionKind,
 } from './schema'
+import { normalize } from './text'
 
 interface Flow {
   incomeMinor: number
@@ -71,9 +72,6 @@ export interface Lookup {
   categories: readonly Category[]
   tags: readonly Tag[]
 }
-
-const normalize = (text: string) =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es-MX')
 
 export function filterTransactions(
   txs: readonly Transaction[],

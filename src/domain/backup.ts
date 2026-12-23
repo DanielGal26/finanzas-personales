@@ -4,9 +4,11 @@ import {
   allocationSchema,
   budgetSchema,
   cardStatementSchema,
+  categoryRuleSchema,
   categorySchema,
   fxRateSchema,
   goalSchema,
+  importBatchSchema,
   installmentPlanSchema,
   isCategorized,
   jobSchema,
@@ -37,6 +39,8 @@ export const backupDataSchema = z.strictObject({
   shifts: z.array(shiftSchema),
   goals: z.array(goalSchema),
   allocations: z.array(allocationSchema),
+  categoryRules: z.array(categoryRuleSchema),
+  imports: z.array(importBatchSchema),
   settings: settingsSchema,
 })
 export type BackupData = z.infer<typeof backupDataSchema>
@@ -88,6 +92,15 @@ function migrate(raw: unknown, version: number): unknown {
       settings: { ...settings, manualIncomeMinor: null, extraDebtMinor: 0 },
     }
   }
+  if (version < 4 && typeof data === 'object' && data !== null) {
+    const transactions = 'transactions' in data && Array.isArray(data.transactions) ? data.transactions : []
+    data = {
+      ...data,
+      transactions: transactions.map((tx: object) => ({ ...tx, importId: null })),
+      categoryRules: [],
+      imports: [],
+    }
+  }
   return data
 }
 
@@ -127,6 +140,7 @@ function findBrokenReference(data: BackupData): string | null {
   const tags = ids(data.tags)
   const transactions = ids(data.transactions)
   const rules = ids(data.rules)
+  const imports = ids(data.imports)
   const lists: { id: string }[][] = [
     data.accounts,
     data.categories,
@@ -141,6 +155,8 @@ function findBrokenReference(data: BackupData): string | null {
     data.shifts,
     data.goals,
     data.allocations,
+    data.categoryRules,
+    data.imports,
     data.fxRates.map((r) => ({ id: r.date })),
   ]
   if (lists.some((list) => ids(list).size !== list.length))
@@ -155,7 +171,11 @@ function findBrokenReference(data: BackupData): string | null {
       return `El movimiento del ${tx.date} usa una categoría que no existe en el respaldo.`
     if (tx.tagIds.some((id) => !tags.has(id)))
       return `El movimiento del ${tx.date} usa una etiqueta que no existe en el respaldo.`
+    if (tx.importId && !imports.has(tx.importId))
+      return `El movimiento del ${tx.date} viene de una importación que no existe en el respaldo.`
   }
+  if (data.categoryRules.some((r) => !categories.has(r.categoryId)))
+    return 'El respaldo tiene una regla de una categoría que no existe.'
   const cards = new Set(data.accounts.filter((a) => a.card).map((a) => a.id))
   if (
     data.plans.some(

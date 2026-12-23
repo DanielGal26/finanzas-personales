@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { beforeEach, expect, it } from 'vitest'
 import { accountBalance } from '../domain/balances'
 import { parseBackup, serializeBackup } from '../domain/backup'
+import { guessMapping } from '../domain/csv'
 import { buildTransaction, emptyDraft, type Draft } from '../domain/draft'
 import type { Account } from '../domain/schema'
 import { db } from './db'
@@ -323,7 +324,7 @@ it('restaura un respaldo real de la Fase 1 sin perder datos', async () => {
   const parsed = parseBackup(v1)
   if (!parsed.ok) throw new Error(parsed.error)
   const old = JSON.parse(v1).data
-  expect(parsed.data.transactions).toEqual(old.transactions)
+  expect(parsed.data.transactions).toEqual(old.transactions.map((tx: object) => ({ ...tx, importId: null })))
   expect(parsed.data.accounts).toEqual(old.accounts.map((a: object) => ({ ...a, card: null, debt: null })))
   await repo.replaceAll(parsed.data)
   expect(await db.transactions.count()).toBe(old.transactions.length)
@@ -363,10 +364,13 @@ it('restaura un respaldo real de la Fase 2 sin perder datos', async () => {
     ...old,
     accounts: old.accounts.map((a: object) => ({ ...a, debt: null })),
     settings: { ...old.settings, manualIncomeMinor: null, extraDebtMinor: 0 },
+    transactions: old.transactions.map((tx: object) => ({ ...tx, importId: null })),
     jobs: [],
     shifts: [],
     goals: [],
     allocations: [],
+    categoryRules: [],
+    imports: [],
   })
 })
 
@@ -398,4 +402,85 @@ it('actualiza una base de datos de la Fase 2 sin perder datos', async () => {
     expect(now[name], name).toHaveLength(old[name].length)
   expect(now.settings).toMatchObject({ manualIncomeMinor: null, extraDebtMinor: 0 })
   expect(parseBackup(serializeBackup(now, '2026-12-15T18:00:00.000Z')).ok).toBe(true)
+})
+
+const v3 = readFileSync(new URL('./fixtures/respaldo-v3.json', import.meta.url), 'utf8')
+const fromV3 = (old: { transactions: object[] }) => ({
+  ...old,
+  transactions: old.transactions.map((tx) => ({ ...tx, importId: null })),
+  categoryRules: [],
+  imports: [],
+})
+
+it('restaura un respaldo real de la Fase 3 sin perder datos', async () => {
+  const parsed = parseBackup(v3)
+  if (!parsed.ok) throw new Error(parsed.error)
+  expect(parsed.data).toEqual(fromV3(JSON.parse(v3).data))
+  await repo.replaceAll(parsed.data)
+  expect(parseBackup((await repo.exportBackup()).text).ok).toBe(true)
+})
+
+it('actualiza una base de la Fase 3 en su lugar', async () => {
+  const old = JSON.parse(v3).data
+  db.close()
+  await Dexie.delete('finanzas-personales')
+  const legacy = new Dexie('finanzas-personales')
+  const keys = Object.keys(old).filter((k) => k !== 'settings')
+  legacy.version(3).stores({
+    settings: 'id',
+    ...Object.fromEntries(keys.map((k) => [k, k === 'fxRates' ? 'date' : 'id'])),
+    transactions: 'id, date, accountId, toAccountId',
+    plans: 'id, cardId, transactionId',
+    statements: 'id, cardId',
+    rules: 'id, accountId, toAccountId',
+    occurrences: 'id, ruleId, transactionId',
+    jobs: 'id, ruleId',
+    shifts: 'id, jobId',
+    allocations: 'id, goalId, accountId',
+  })
+  for (const key of keys) await legacy.table(key).bulkAdd(old[key])
+  await legacy.table('settings').add(old.settings)
+  legacy.close()
+  await db.open()
+  const now = await repo.readAll()
+  const sorted = (list: object[]) => [...list].map((x) => JSON.stringify(x, Object.keys(x).sort())).sort()
+  expect(now.transactions).toHaveLength(old.transactions.length)
+  expect(now.transactions.every((tx) => tx.importId === null)).toBe(true)
+  expect(sorted(now.accounts)).toEqual(sorted(old.accounts))
+  expect(now.settings).toEqual(old.settings)
+})
+
+const batch = (id: string) => ({
+  id,
+  fileName: 'banco.csv',
+  accountId: 'banco',
+  mapping: guessMapping({ headers: ['Fecha', 'Concepto', 'Monto'], rows: [] }, false),
+  createdAt: '2026-12-15T18:00:00.000Z',
+})
+const built = (id: string, amountText: string) => {
+  const result = buildTransaction(
+    { ...emptyDraft(today, 'banco'), amountText },
+    { accounts: [newAccount('banco')], categories: [], now: '2026-12-15T18:00:00.000Z' },
+    { id, tagIds: [] },
+  )
+  if (!result.ok) throw new Error('inválido')
+  return result.value
+}
+
+it('importa todo o nada, se deshace y se recupera', async () => {
+  await repo.saveImport(batch('lote'), [built('a', '100'), built('b', '50')])
+  expect(await balance('banco')).toBe(85_000)
+  await expect(repo.saveImport(batch('otro'), [built('c', '10'), built('a', '10')])).rejects.toThrow()
+  expect(await balance('banco')).toBe(85_000)
+  expect(await db.imports.count()).toBe(1)
+
+  const ids = await repo.undoImport('lote')
+  expect(await balance('banco')).toBe(100_000)
+  await repo.restoreTransactions(ids)
+  expect(await balance('banco')).toBe(85_000)
+  expect(parseBackup((await repo.exportBackup()).text).ok).toBe(true)
+
+  await repo.undoImport('lote')
+  await repo.emptyTrash()
+  expect(await db.imports.count()).toBe(0)
 })

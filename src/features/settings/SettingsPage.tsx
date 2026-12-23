@@ -1,4 +1,6 @@
+import { FileUp } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { formatDay } from '../../domain/dates'
 import { parseRate, rateToText } from '../../domain/money'
 import { byNewest } from '../../domain/reports'
@@ -12,6 +14,8 @@ import { count } from '../labels'
 import { TransactionRow } from '../transactions/TransactionRow'
 import { BackupSection } from './BackupSection'
 import { CategoriesSection } from './CategoriesSection'
+import { InstallSection } from './InstallSection'
+import { RulesSection } from './RulesSection'
 import { LoadDemoButton } from './DemoSection'
 
 export function SettingsPage() {
@@ -21,6 +25,15 @@ export function SettingsPage() {
       <h1>Ajustes</h1>
       <div className="grid grid-cols-1 items-start gap-x-12 gap-y-8 lg:grid-cols-2">
         <BackupSection />
+        <InstallSection />
+        <section aria-labelledby="import" className="space-y-3">
+          <h2 id="import">Importar movimientos</h2>
+          <p>Trae los movimientos de tu banco desde un archivo CSV, con vista previa y detección de duplicados.</p>
+          <Link to="/ajustes/importar" className="btn btn-quiet">
+            <FileUp size={16} aria-hidden /> Importar CSV
+          </Link>
+        </section>
+        <RulesSection />
         <CategoriesSection />
         <RateSection />
         <ThemeSection />

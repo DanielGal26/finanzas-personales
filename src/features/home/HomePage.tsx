@@ -5,6 +5,7 @@ import { project } from '../../domain/projection'
 import { budgetStatuses } from '../../domain/budgets'
 import { accountBalance } from '../../domain/balances'
 import { backupIsDue } from '../../domain/backup'
+import { netWorth } from '../../domain/overview'
 import { formatDay, formatMonth, monthOf, monthRange } from '../../domain/dates'
 import { byNewest, filterTransactions, summarize } from '../../domain/reports'
 import { Money } from '../../ui/Money'
@@ -111,7 +112,8 @@ function BudgetAlerts() {
 }
 
 function Dashboard() {
-  const { accounts, transactions, categories, tags, today, settings, categoryById } = useFinance()
+  const { accounts, transactions, categories, tags, today, settings, categoryById, rate } = useFinance()
+  const worth = netWorth(accounts, transactions, rate?.rateMicros ?? null, today)
   const openCapture = useCapture()
   const vouchers = accounts.filter((a) => a.type === 'voucher' && !a.archivedAt)
   const month = monthOf(today)
@@ -162,6 +164,13 @@ function Dashboard() {
             ))}
           </section>
         )}
+          <Link to="/reportes" className="flex min-h-11 items-center justify-between gap-3">
+            <span>
+              <span className="font-semibold">Patrimonio neto</span>
+              {worth.missingRate && <span className="text-muted block text-sm">Sin tus dólares: falta el tipo de cambio</span>}
+            </span>
+            <Money minor={worth.totalMinor} className="font-semibold" />
+          </Link>
           <NegativeAlert />
           <BudgetAlerts />
         </div>
@@ -170,8 +179,12 @@ function Dashboard() {
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <section aria-labelledby="spending">
           <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 id="spending">En qué se va</h2>
-            <span className="text-muted text-sm">{formatMonth(month)}</span>
+            <h2 id="spending">
+              En qué se va <span className="text-muted text-sm font-normal">{formatMonth(month)}</span>
+            </h2>
+            <Link className="link text-sm" to="/reportes">
+              Ver reportes
+            </Link>
           </div>
           <dl className="border-line mb-4 grid grid-cols-2 gap-4 border-y py-3">
             <div>

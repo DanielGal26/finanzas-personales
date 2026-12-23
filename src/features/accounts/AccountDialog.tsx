@@ -3,6 +3,7 @@ import { isIsoDate } from '../../domain/dates'
 import { minorToText, parseMoney, type Currency } from '../../domain/money'
 import { isDebt, type Account, type AccountColor, type AccountType } from '../../domain/schema'
 import { newId, saveAccount, UserError } from '../../db/repo'
+import { keepStorage } from '../../pwa'
 import { Dialog } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
 import { useToast } from '../../ui/toast'
@@ -90,6 +91,7 @@ export function AccountDialog({ account, onClose }: { account?: Account; onClose
     setErrors(next)
     if (amount === null || Object.keys(next).length) return
     try {
+      keepStorage()
       await saveAccount({
         id,
         name: name.trim(),
