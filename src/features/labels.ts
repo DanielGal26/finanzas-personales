@@ -1,4 +1,4 @@
-import type { AccountColor, AccountType, TransactionKind } from '../domain/schema'
+import type { AccountColor, AccountType, RecurringRule, TransactionKind } from '../domain/schema'
 
 export const ACCOUNT_TYPES: Record<AccountType, string> = {
   debit: 'Débito',
@@ -31,3 +31,10 @@ export const COLORS: Record<AccountColor, string> = {
 export const NO_CATEGORY = 'Sin categoría'
 export const count = (n: number, one: string, many: string) =>
   `${n.toLocaleString('es-MX')} ${n === 1 ? one : many}`
+
+export const FREQUENCIES: Record<RecurringRule['frequency'], string> = {
+  weekly: 'Cada semana',
+  biweekly: 'Cada quincena',
+  monthly: 'Cada mes',
+  yearly: 'Cada año',
+}

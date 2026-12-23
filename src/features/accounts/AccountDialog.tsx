@@ -9,7 +9,12 @@ import { useToast } from '../../ui/toast'
 import { useFinance } from '../data'
 import { ACCOUNT_TYPES, COLORS } from '../labels'
 
-type Errors = Partial<Record<'name' | 'balance' | 'date' | 'form', string>>
+type Errors = Partial<Record<'name' | 'balance' | 'date' | 'limit' | 'closing' | 'due' | 'form', string>>
+
+const parseDay = (text: string, max: number) => {
+  const day = /^\d{1,2}$/.test(text.trim()) ? Number(text) : 0
+  return day >= 1 && day <= max ? day : null
+}
 
 export function AccountDialog({ account, onClose }: { account?: Account; onClose: () => void }) {
   const { today, accounts, transactions } = useFinance()
@@ -25,6 +30,13 @@ export function AccountDialog({ account, onClose }: { account?: Account; onClose
   const [color, setColor] = useState<AccountColor>(
     account?.color ?? palette[accounts.length % palette.length] ?? 'azul',
   )
+  const terms = account?.card
+  const [limit, setLimit] = useState(terms ? minorToText(terms.limitMinor) : '')
+  const [closing, setClosing] = useState(terms ? String(terms.closingDay) : '')
+  const [dueKind, setDueKind] = useState<'after' | 'fixed'>(terms?.due.kind ?? 'after')
+  const [due, setDue] = useState(
+    terms ? String(terms.due.kind === 'after' ? terms.due.days : terms.due.day) : '20',
+  )
   const [errors, setErrors] = useState<Errors>({})
   const debt = isDebt(type)
   const hasMovements =
@@ -39,6 +51,21 @@ export function AccountDialog({ account, onClose }: { account?: Account; onClose
       next.name = 'No escribas el número de la tarjeta o cuenta. Usa un nombre.'
     if (amount === null) next.balance = 'Escribe un monto como 1250.50, sin signo.'
     if (!isIsoDate(date)) next.date = 'Elige una fecha válida.'
+    let card: Account['card'] = null
+    if (type === 'credit' && (limit.trim() || closing.trim())) {
+      const limitMinor = parseMoney(limit)
+      const closingDay = parseDay(closing, 31)
+      const dueNumber = parseDay(due, dueKind === 'after' ? 60 : 31)
+      if (!limitMinor) next.limit = 'Escribe el límite de crédito.'
+      if (!closingDay) next.closing = 'Un día del 1 al 31.'
+      if (!dueNumber) next.due = dueKind === 'after' ? 'De 1 a 60 días.' : 'Un día del 1 al 31.'
+      if (limitMinor && closingDay && dueNumber)
+        card = {
+          limitMinor,
+          closingDay,
+          due: dueKind === 'after' ? { kind: 'after', days: dueNumber } : { kind: 'fixed', day: dueNumber },
+        }
+    }
     setErrors(next)
     if (amount === null || Object.keys(next).length) return
     try {
@@ -53,6 +80,7 @@ export function AccountDialog({ account, onClose }: { account?: Account; onClose
         archivedAt: account?.archivedAt ?? null,
         isDemo: account?.isDemo ?? false,
         createdAt: account?.createdAt ?? new Date().toISOString(),
+        card,
       })
       // Pide al navegador que no borre los datos por falta de uso.
       void navigator.storage?.persist?.()
@@ -98,7 +126,7 @@ export function AccountDialog({ account, onClose }: { account?: Account; onClose
               </select>
             )}
           </Field>
-          <Field label={debt ? 'Cuánto debes' : 'Saldo inicial'} error={errors.balance}>
+          <Field label={debt ? 'Cuánto debes' : 'Saldo inicial'} error={errors.balance} hint={type === 'credit' ? 'Todo, con lo que falta de tus MSI.' : undefined}>
             {(p) => (
               <input {...p} inputMode="decimal" autoComplete="off" placeholder="0.00" className="control" value={balance} onChange={(e) => setBalance(e.target.value)} />
             )}
@@ -112,6 +140,37 @@ export function AccountDialog({ account, onClose }: { account?: Account; onClose
             <input type="checkbox" className="accent-accent size-5" checked={negative} onChange={(e) => setNegative(e.target.checked)} />
             Está sobregirada (saldo negativo)
           </label>
+        )}
+        {type === 'credit' && (
+          <fieldset className="border-line grid grid-cols-2 gap-3 border-t pt-3">
+            <legend className="sr-only">Datos de la tarjeta</legend>
+            <Field label="Límite de crédito" error={errors.limit}>
+              {(p) => (
+                <input {...p} inputMode="decimal" autoComplete="off" className="control" value={limit} onChange={(e) => setLimit(e.target.value)} />
+              )}
+            </Field>
+            <Field label="Día de corte" error={errors.closing}>
+              {(p) => (
+                <input {...p} inputMode="numeric" autoComplete="off" placeholder="15" className="control" value={closing} onChange={(e) => setClosing(e.target.value)} />
+              )}
+            </Field>
+            <Field label="Fecha límite">
+              {(p) => (
+                <select {...p} className="control" value={dueKind} onChange={(e) => setDueKind(e.target.value as typeof dueKind)}>
+                  <option value="after">Días tras el corte</option>
+                  <option value="fixed">Día fijo del mes</option>
+                </select>
+              )}
+            </Field>
+            <Field label={dueKind === 'after' ? 'Cuántos días' : 'Qué día'} error={errors.due}>
+              {(p) => (
+                <input {...p} inputMode="numeric" autoComplete="off" className="control" value={due} onChange={(e) => setDue(e.target.value)} />
+              )}
+            </Field>
+            <p className="text-muted col-span-2 text-sm">
+              Con estos datos la app calcula tu pago y tus MSI. Puedes agregarlos después.
+            </p>
+          </fieldset>
         )}
         <fieldset>
           <legend className="mb-1 text-sm font-semibold">Color</legend>

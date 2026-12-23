@@ -1,35 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { createAccount, go, guardPages, register, save } from './helpers'
 
-const go = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name }).click()
-const register = (page: Page) => page.getByRole('button', { name: 'Registrar', exact: true }).click()
-const save = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Guardar' }).click()
-
-async function createAccount(page: Page, name: string, type: string, balance: string, currency = 'MXN') {
-  await go(page, 'Cuentas')
-  await page.getByRole('button', { name: 'Nueva cuenta' }).click()
-  await page.getByLabel('Nombre').fill(name)
-  await page.getByLabel('Tipo').selectOption({ label: type })
-  await page.getByLabel('Moneda').selectOption(currency)
-  await page.getByLabel(type === 'Tarjeta de crédito' ? 'Cuánto debes' : 'Saldo inicial').fill(balance)
-  await page.getByRole('button', { name: 'Crear cuenta' }).click()
-  await expect(page.getByRole('dialog')).toBeHidden()
-}
-
-const problems = new WeakMap<Page, string[]>()
-test.beforeEach(async ({ page }) => {
-  const list: string[] = []
-  problems.set(page, list)
-  page.on('pageerror', (e) => list.push(e.message))
-  page.on('console', (m) => m.type() === 'error' && list.push(m.text()))
-  page.on('request', (r) => {
-    if (!/^(http:\/\/localhost:4173|data:|blob:)/.test(r.url())) list.push(`Red externa: ${r.url()}`)
-  })
-  await page.goto('/')
-})
-test.afterEach(({ page }) => expect(problems.get(page)).toEqual([]))
+guardPages()
 
 test('registrar un gasto con doble toque crea uno solo y baja el saldo', async ({ page }) => {
   await createAccount(page, 'Banco', 'Débito', '1,000')
@@ -140,6 +114,7 @@ test('respaldar, borrar todo y restaurar', async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/^finanzas-respaldo-\d{4}-\d{2}-\d{2}\.json$/)
   const text = await readFile(await download.path(), 'utf8')
 
+  await page.getByRole('button', { name: 'Cerrar aviso' }).click()
   await page.getByRole('button', { name: 'Borrar todos mis datos' }).click()
   const wipe = page.getByRole('button', { name: 'Borrar todo', exact: true })
   await expect(wipe).toBeDisabled()
@@ -177,13 +152,21 @@ for (const colorScheme of ['light', 'dark'] as const)
       )
       expect(overflow, `${where} se desborda`).toBeLessThanOrEqual(0)
     }
-    await expect(page.getByTestId('liquid')).toBeVisible()
+    await expect(page.getByTestId('spendable')).toBeVisible()
     await check('Inicio')
-    for (const name of ['Movimientos', 'Cuentas', 'Ajustes']) {
+    for (const name of ['Movimientos', 'Plan', 'Cuentas', 'Ajustes']) {
       await go(page, name)
       await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
       await check(name)
     }
+    await go(page, 'Plan')
+    await page.getByRole('link', { name: 'Presupuestos' }).click()
+    await expect(page.getByRole('button', { name: 'Nuevo presupuesto' })).toBeVisible()
+    await check('Presupuestos')
+    await go(page, 'Cuentas')
+    await page.getByRole('link', { name: /Tarjeta Ejemplo/ }).click()
+    await expect(page.getByTestId('payable')).toBeVisible()
+    await check('Tarjeta')
     await register(page)
     await page.getByText('Más opciones').click()
     await check('Registrar')

@@ -1,7 +1,8 @@
-import { ChevronRight, TriangleAlert } from 'lucide-react'
+import { CircleCheck, Settings, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { accountBalance, liquidity } from '../../domain/balances'
+import { budgetStatuses } from '../../domain/budgets'
+import { accountBalance } from '../../domain/balances'
 import { backupIsDue } from '../../domain/backup'
 import { formatDay, formatMonth, monthOf, monthRange } from '../../domain/dates'
 import { byNewest, filterTransactions, summarize } from '../../domain/reports'
@@ -9,8 +10,10 @@ import { Money } from '../../ui/Money'
 import { AccountDialog } from '../accounts/AccountDialog'
 import { useCapture } from '../capture'
 import { useFinance } from '../data'
-import { COLORS, NO_CATEGORY } from '../labels'
+import { count, NO_CATEGORY } from '../labels'
+import { BudgetLine } from '../plan/BudgetsPage'
 import { LoadDemoButton } from '../settings/DemoSection'
+import { Spendable } from './Spendable'
 import { TransactionRow } from '../transactions/TransactionRow'
 
 export function HomePage() {
@@ -45,11 +48,49 @@ function Welcome() {
   )
 }
 
+function SettingsLink() {
+  return (
+    <Link to="/ajustes" aria-label="Ajustes" className="btn -mr-3 px-3">
+      <Settings size={22} aria-hidden />
+    </Link>
+  )
+}
+
+/** Presupuestos que ya pasaron el 80 %. */
+function BudgetAlerts() {
+  const { books, today } = useFinance()
+  const statuses = budgetStatuses(books, monthOf(today))
+  if (statuses.length === 0) return null
+  const alerts = statuses.filter((s) => s.level !== 'ok').sort((a, b) => b.percent - a.percent)
+  return (
+    <section aria-labelledby="budgets">
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 id="budgets">Presupuesto</h2>
+        <Link className="link text-sm" to="/plan/presupuestos">
+          Ver todos
+        </Link>
+      </div>
+      {alerts.length > 0 ? (
+        <ul className="space-y-4">
+          {alerts.map((s) => (
+            <li key={s.budget.id}>
+              <BudgetLine status={s} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="flex items-center gap-2">
+          <CircleCheck size={18} aria-hidden className="text-positive" />
+          {count(statuses.length, 'presupuesto', 'presupuestos')} por debajo del 80 %.
+        </p>
+      )}
+    </section>
+  )
+}
+
 function Dashboard() {
-  const { accounts, transactions, categories, tags, rate, today, settings, accountById, categoryById } =
-    useFinance()
+  const { accounts, transactions, categories, tags, today, settings, categoryById } = useFinance()
   const openCapture = useCapture()
-  const liquid = liquidity(accounts, transactions, rate?.rateMicros ?? null, today)
   const vouchers = accounts.filter((a) => a.type === 'voucher' && !a.archivedAt)
   const month = monthOf(today)
   const range = { from: monthRange(month).from, to: today }
@@ -57,7 +98,6 @@ function Dashboard() {
   const summary = summarize(inMonth, accounts, categories)
   const top = summary.byCategory.filter((c) => c.amountMinor > 0).slice(0, 6)
   const biggest = top[0]?.amountMinor ?? 1
-  const positive = liquid.parts.filter((p) => p.amountMinor > 0)
   const listLink = (extra: Record<string, string>) =>
     `/movimientos?${new URLSearchParams({ ...range, ...extra })}`
   const recent = transactions
@@ -69,7 +109,11 @@ function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <h1 className="sr-only">Inicio</h1>
+      <div className="mb-1! flex items-center justify-between md:hidden">
+        <h1 className="text-base">Inicio</h1>
+        <SettingsLink />
+      </div>
+      <h1 className="sr-only hidden md:block">Inicio</h1>
       {backupIsDue(settings.lastBackupAt, firstUse, new Date()) && (
         <p className="border-warn flex items-start gap-2 border-l-4 py-1 pl-3 text-sm">
           <TriangleAlert size={18} aria-hidden className="text-warn mt-0.5 shrink-0" />
@@ -82,70 +126,11 @@ function Dashboard() {
         </p>
       )}
 
-      <section aria-labelledby="liquid">
-        <h2 id="liquid" className="text-muted">
-          Saldo líquido
-        </h2>
-        <p
-          data-testid="liquid"
-          className={`text-5xl font-bold tracking-tight md:text-6xl ${liquid.totalMinor < 0 ? 'text-danger' : ''}`}
-        >
-          <Money minor={liquid.totalMinor} />
-        </p>
-        <p className="text-muted mt-1 text-sm">
-          Efectivo y débito al día de hoy. Todavía no descuenta pagos por venir.
-        </p>
-        {positive.length > 0 && (
-          <div aria-hidden className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full">
-            {positive.map((p) => (
-              <span
-                key={p.accountId}
-                style={{
-                  flexGrow: p.amountMinor,
-                  background: COLORS[accountById.get(p.accountId)?.color ?? 'gris'],
-                }}
-              />
-            ))}
-          </div>
-        )}
-        <details className="mt-2">
-          <summary className="text-accent min-h-11 py-2.5 text-sm font-semibold">De dónde sale</summary>
-          <ul className="divide-line divide-y">
-            {liquid.parts.map((p) => {
-              const account = accountById.get(p.accountId)
-              return (
-                <li key={p.accountId}>
-                  <Link to={`/cuentas/${p.accountId}`} className="flex min-h-11 items-center gap-3 py-1">
-                    <span
-                      aria-hidden
-                      className="size-3 rounded-full"
-                      style={{ background: COLORS[account?.color ?? 'gris'] }}
-                    />
-                    <span className="flex-1">{account?.name}</span>
-                    <Money minor={p.amountMinor} />
-                    <ChevronRight size={16} aria-hidden className="text-muted" />
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-          {rate && accounts.some((a) => a.currency === 'USD' && !a.archivedAt) && (
-            <p className="text-muted pt-2 text-sm">
-              Dólares a {rate.rateMicros / 1_000_000} pesos, tu tipo de cambio del{' '}
-              {formatDay(rate.date, today).toLowerCase()}.
-            </p>
-          )}
-        </details>
-        {liquid.missingRate && (
-          <p className="text-warn mt-2 text-sm font-semibold">
-            Falta sumar tus dólares.{' '}
-            <Link className="link" to="/ajustes">
-              Escribe un tipo de cambio
-            </Link>
-          </p>
-        )}
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
+        <Spendable />
+        <div className="space-y-8">
         {vouchers.length > 0 && (
-          <div className="border-line mt-3 border-t pt-3">
+          <section aria-label="Vales">
             <p className="text-muted text-sm">Vales, aparte de tu dinero</p>
             {vouchers.map((a) => (
               <Link key={a.id} to={`/cuentas/${a.id}`} className="flex min-h-11 items-center justify-between gap-3">
@@ -153,9 +138,11 @@ function Dashboard() {
                 <Money minor={accountBalance(a, transactions, today)} currency={a.currency} className="font-semibold" />
               </Link>
             ))}
-          </div>
+          </section>
         )}
-      </section>
+          <BudgetAlerts />
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <section aria-labelledby="spending">

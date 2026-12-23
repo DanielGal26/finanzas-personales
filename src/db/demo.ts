@@ -1,6 +1,16 @@
-import { addDays } from '../domain/dates'
+import { budgetId } from '../domain/budgets'
+import { addDays, dayOf, monthOf, shiftMonth } from '../domain/dates'
 import { buildTransaction, emptyDraft, type Draft } from '../domain/draft'
-import { accountSchema, type Account, type Transaction } from '../domain/schema'
+import {
+  accountSchema,
+  budgetSchema,
+  installmentPlanSchema,
+  recurringRuleSchema,
+  type Account,
+  type Budget,
+  type RecurringRule,
+  type Transaction,
+} from '../domain/schema'
 import { db } from './db'
 import { getSettings, updateSettings, UserError } from './repo'
 
@@ -12,6 +22,7 @@ const account = (
   color: Account['color'],
   openingDate: string,
   currency: Account['currency'] = 'MXN',
+  card: Account['card'] = null,
 ): Account =>
   accountSchema.parse({
     id: `demo-${id}`,
@@ -24,6 +35,7 @@ const account = (
     archivedAt: null,
     isDemo: true,
     createdAt: new Date().toISOString(),
+    card,
   })
 
 /** [días atrás, cuenta, monto, categoría, comercio, cambios] */
@@ -44,7 +56,7 @@ const ROWS: Row[] = [
   [24, 'vales', '486.90', 'despensa', 'Súper'],
   [21, 'dolares', '64.20', 'streaming', 'Pago de streaming', { kind: 'income', currency: 'USD', rateText: '17.32' }],
   [20, 'debito', '4710', 'sueldo', 'Nómina', { kind: 'income' }],
-  [18, 'debito', '1000', '', '', { kind: 'transfer', toAccountId: 'demo-ahorro', note: 'Apartado del mes' }],
+  [18, 'debito', '1000', '', '', { kind: 'transfer', toAccountId: 'demo-ahorro', note: 'Ahorro del mes' }],
   [16, 'credito', '219', 'suscripciones', 'Suscripción de video'],
   [14, 'debito', '1500', '', '', { kind: 'transfer', toAccountId: 'demo-efectivo', note: 'Retiro en cajero' }],
   [13, 'debito', '6025.50', 'sueldo', 'Nómina', { kind: 'income' }],
@@ -74,15 +86,43 @@ const ROWS: Row[] = [
   [0, 'efectivo', '85', 'cafe', 'Desayuno'],
 ]
 
+const rule = (
+  slug: string,
+  name: string,
+  amountMinor: number,
+  startDate: string,
+  over: Partial<RecurringRule> = {},
+): RecurringRule =>
+  recurringRuleSchema.parse({
+    id: `demo-${slug}`,
+    name,
+    kind: 'expense',
+    amountMinor,
+    accountId: 'demo-debito',
+    toAccountId: null,
+    categoryId: null,
+    frequency: 'monthly',
+    startDate,
+    secondDay: null,
+    endDate: null,
+    isPayday: false,
+    createdAt: new Date().toISOString(),
+    ...over,
+  })
+
 /** Carga datos ficticios. Solo sin cuentas, para no mezclarlos con los reales. */
 export async function loadDemo(today: string) {
   const start = addDays(today, -60)
   const accounts = [
-    account('debito', 'Banco Ejemplo', 'debit', 850_000, 'azul', start),
+    account('debito', 'Banco Ejemplo', 'debit', 120_000, 'azul', start),
     account('efectivo', 'Cartera', 'cash', 62_000, 'verde', start),
     account('vales', 'Omonel (ejemplo)', 'voucher', 43_050, 'ocre', start),
     account('ahorro', 'Ahorro', 'savings', 1_200_000, 'morado', start),
-    account('credito', 'Tarjeta Ejemplo', 'credit', -124_000, 'magenta', start),
+    account('credito', 'Tarjeta Ejemplo', 'credit', -724_000, 'magenta', start, 'MXN', {
+      limitMinor: 2_500_000,
+      closingDay: dayOf(addDays(today, -12)),
+      due: { kind: 'after', days: 20 },
+    }),
     account('dolares', 'Cuenta en dólares', 'debit', 12_000, 'terracota', start, 'USD'),
   ]
   await db.transaction('rw', db.tables, async () => {
@@ -106,7 +146,50 @@ export async function loadDemo(today: string) {
       if (!result.ok) throw new Error(`Ejemplo inválido: ${JSON.stringify(result.errors)}`)
       return result.value
     })
+    const category = (slug: string) => (known.has(`cat-${slug}`) ? `cat-${slug}` : null)
     await db.accounts.bulkAdd(accounts)
+    await db.rules.bulkAdd([
+      rule('renta', 'Renta', 450_000, addDays(today, 2), { categoryId: category('renta') }),
+      rule('luz', 'Recibo de luz', 61_200, addDays(today, 4), { categoryId: category('servicios') }),
+      rule('video', 'Suscripción de video', 21_900, addDays(today, 14), {
+        accountId: 'demo-credito',
+        categoryId: category('suscripciones'),
+      }),
+      rule('nomina', 'Nómina', 520_000, addDays(today, 9), {
+        kind: 'income',
+        frequency: 'weekly',
+        categoryId: category('sueldo'),
+        isPayday: true,
+      }),
+    ])
+    await db.plans.add(
+      installmentPlanSchema.parse({
+        id: 'demo-celular',
+        cardId: 'demo-credito',
+        transactionId: null,
+        categoryId: null,
+        description: 'Celular',
+        totalMinor: 900_000,
+        months: 12,
+        firstMonth: shiftMonth(monthOf(addDays(today, -12)), -5),
+        settledOn: null,
+        createdAt: new Date().toISOString(),
+      }),
+    )
+    const month = shiftMonth(monthOf(today), -1)
+    const budgets: [Budget['scope'], string | null, number][] = [
+      ['money', category('comida'), 100_000],
+      ['money', category('transporte'), 150_000],
+      ['vouchers', null, 120_000],
+    ]
+    for (const [scope, categoryId, amountMinor] of budgets) {
+      if (scope === 'money' && !categoryId) continue
+      const id = budgetId(scope, categoryId, month)
+      if (await db.budgets.get(id)) continue
+      await db.budgets.add(
+        budgetSchema.parse({ id, scope, categoryId, fromMonth: month, amountMinor, rollover: false, isDemo: true }),
+      )
+    }
     await db.transactions.bulkAdd(transactions)
     await db.fxRates.put({ date: addDays(today, -21), rateMicros: 17_320_000, isDemo: true })
   })
@@ -119,6 +202,14 @@ export async function removeDemo() {
     await db.transactions
       .filter((tx) => ids.has(tx.accountId) || (tx.kind === 'transfer' && ids.has(tx.toAccountId)))
       .delete()
+    const rules = db.rules.filter(
+      (r) => ids.has(r.accountId) || (r.toAccountId !== null && ids.has(r.toAccountId)),
+    )
+    await db.occurrences.where('ruleId').anyOf(await rules.primaryKeys()).delete()
+    await rules.delete()
+    await db.plans.where('cardId').anyOf([...ids]).delete()
+    await db.statements.where('cardId').anyOf([...ids]).delete()
+    await db.budgets.filter((b) => b.isDemo).delete()
     await db.accounts.bulkDelete([...ids])
     await db.fxRates.filter((r) => r.isDemo).delete()
     const { lastAccountId } = await getSettings()

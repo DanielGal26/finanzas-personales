@@ -1,4 +1,4 @@
-import { ArrowLeftRight, House, Plus, Settings, Wallet } from 'lucide-react'
+import { ArrowLeftRight, CalendarDays, House, Plus, Settings, Wallet } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router'
 import { AccountPage } from './features/accounts/AccountPage'
@@ -8,23 +8,33 @@ import { useFinance } from './features/data'
 import { HomePage } from './features/home/HomePage'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { DemoBanner } from './features/settings/DemoSection'
+import { BudgetsPage } from './features/plan/BudgetsPage'
+import { PaymentsPage } from './features/plan/PaymentsPage'
 import { TransactionDialog } from './features/transactions/TransactionDialog'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
 
-const LINKS = [
+interface NavLinkItem {
+  to: string
+  label: string
+  icon: typeof House
+  desktopOnly?: boolean
+}
+const LINKS: NavLinkItem[] = [
   { to: '/', label: 'Inicio', icon: House },
   { to: '/movimientos', label: 'Movimientos', icon: ArrowLeftRight },
+  { to: '/plan', label: 'Plan', icon: CalendarDays },
   { to: '/cuentas', label: 'Cuentas', icon: Wallet },
-  { to: '/ajustes', label: 'Ajustes', icon: Settings },
+  // En celular se abre desde Inicio.
+  { to: '/ajustes', label: 'Ajustes', icon: Settings, desktopOnly: true },
 ]
 
-function NavItem({ to, label, icon: Icon }: (typeof LINKS)[number]) {
+function NavItem({ to, label, icon: Icon, desktopOnly }: NavLinkItem) {
   return (
     <NavLink
       to={to}
       end={to === '/'}
       className={({ isActive }) =>
-        `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 border-t-2 text-xs font-semibold md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-lg md:border-0 md:px-3 md:text-sm ${
+        `${desktopOnly ? 'hidden md:flex' : 'flex'} min-h-14 flex-1 flex-col items-center justify-center gap-0.5 border-t-2 text-xs font-semibold md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:rounded-lg md:border-0 md:px-3 md:text-sm ${
           isActive ? 'border-accent text-accent md:bg-tint' : 'text-muted border-transparent'
         }`
       }
@@ -80,6 +90,8 @@ export function App() {
             <Route path="/movimientos" element={<TransactionsPage />} />
             <Route path="/cuentas" element={<AccountsPage />} />
             <Route path="/cuentas/:id" element={<AccountPage />} />
+            <Route path="/plan" element={<PaymentsPage />} />
+            <Route path="/plan/presupuestos" element={<BudgetsPage />} />
             <Route path="/ajustes" element={<SettingsPage />} />
             <Route
               path="*"

@@ -1,4 +1,6 @@
 import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
+import { readFileSync } from 'node:fs'
 import { beforeEach, expect, it } from 'vitest'
 import { accountBalance } from '../domain/balances'
 import { parseBackup, serializeBackup } from '../domain/backup'
@@ -20,10 +22,16 @@ const newAccount = (id: string, over: Partial<Account> = {}): Account => ({
   archivedAt: null,
   isDemo: false,
   createdAt: '2026-12-01T12:00:00.000Z',
+  card: null,
   ...over,
 })
 
-async function add(id: string, over: Partial<Draft> = {}, tags: string[] = []) {
+async function add(
+  id: string,
+  over: Partial<Draft> = {},
+  tags: string[] = [],
+  options: Parameters<typeof repo.saveTransaction>[2] = {},
+) {
   const result = buildTransaction(
     { ...emptyDraft(today, 'banco'), amountText: '100', ...over },
     {
@@ -34,7 +42,7 @@ async function add(id: string, over: Partial<Draft> = {}, tags: string[] = []) {
     { id, tagIds: [] },
   )
   if (!result.ok) throw new Error(JSON.stringify(result.errors))
-  await repo.saveTransaction(result.value, tags)
+  await repo.saveTransaction(result.value, tags, options)
 }
 const balance = async (id: string) => {
   const account = await db.accounts.get(id)
@@ -154,8 +162,120 @@ it('los datos de ejemplo se borran sin tocar los reales', async () => {
   expect(demo.transactions.length).toBeGreaterThan(20)
   await repo.saveAccount(newAccount('banco'))
   await add('real')
+  await repo.saveBudget({ scope: 'money', categoryId: 'cat-ropa', fromMonth: '2026-12', amountMinor: 5, rollover: false })
   await removeDemo()
+  expect(await Promise.all([db.rules.count(), db.plans.count(), db.budgets.count()])).toEqual([0, 0, 1])
   expect((await db.transactions.toArray()).map((t) => t.id)).toEqual(['real'])
   expect((await db.accounts.toArray()).map((a) => a.id)).toEqual(['banco'])
   expect(await db.fxRates.count()).toBe(0)
+})
+
+const card = newAccount('tarjeta', {
+  type: 'credit',
+  openingMinor: 0,
+  card: { limitMinor: 1_000_000, closingDay: 20, due: { kind: 'after', days: 20 } },
+})
+const rent = {
+  id: 'renta',
+  name: 'Renta',
+  kind: 'expense' as const,
+  amountMinor: 10_000,
+  accountId: 'banco',
+  toAccountId: null,
+  categoryId: null,
+  frequency: 'monthly' as const,
+  startDate: today,
+  secondDay: null,
+  endDate: null,
+  isPayday: false,
+  createdAt: '2026-12-01T12:00:00.000Z',
+}
+
+it('una compra a meses crea, actualiza y quita su plan', async () => {
+  await repo.saveAccount(card)
+  await add('a', { accountId: 'tarjeta' }, [], { months: 6 })
+  expect(await db.plans.toArray()).toMatchObject([
+    { transactionId: 'a', totalMinor: 10_000, months: 6, firstMonth: '2026-12' },
+  ])
+  await add('a', { accountId: 'tarjeta', amountText: '120', date: '2026-12-21' }, [], { months: 3 })
+  expect(await db.plans.toArray()).toMatchObject([{ totalMinor: 12_000, months: 3, firstMonth: '2027-01' }])
+  await expect(repo.saveAccount({ ...card, card: null })).rejects.toThrow('compras a meses')
+  await expect(add('b', { accountId: 'tarjeta', amountText: '0.05' }, [], { months: 6 })).rejects.toThrow('meses')
+  expect(await db.transactions.count()).toBe(1)
+  await add('a', { accountId: 'banco' }, [], { months: 3 })
+  expect(await db.plans.count()).toBe(0)
+})
+
+it('una ocurrencia no se puede registrar dos veces y se libera al borrarla', async () => {
+  await repo.saveRule(rent)
+  const confirms = { ruleId: 'renta', scheduledDate: today }
+  await add('a', {}, [], { confirms })
+  await add('a', {}, [], { confirms })
+  await expect(add('b', {}, [], { confirms })).rejects.toThrow('ya estaba registrado')
+  expect(await db.transactions.count()).toBe(1)
+  await repo.deleteTransactions(['a'])
+  await add('b', {}, [], { confirms })
+  expect(await db.occurrences.toArray()).toMatchObject([{ status: 'confirmed', transactionId: 'b' }])
+  await expect(repo.deleteAccount('banco')).rejects.toThrow()
+})
+
+it('vaciar la papelera no deja referencias rotas', async () => {
+  await repo.saveAccount(card)
+  await repo.saveRule(rent)
+  await add('a', { accountId: 'tarjeta' }, [], { months: 3 })
+  await add('b', {}, [], { confirms: { ruleId: 'renta', scheduledDate: today } })
+  await repo.deleteTransactions(['a', 'b'])
+  await repo.emptyTrash()
+  const text = serializeBackup(await repo.readAll(), '2026-12-15T18:00:00.000Z')
+  expect(parseBackup(text)).toMatchObject({ ok: true, data: { plans: [], occurrences: [] } })
+})
+
+it('respalda y restaura todo lo de la Fase 2', async () => {
+  await repo.wipeAll()
+  await loadDemo(today)
+  await repo.saveStatement('demo-credito', '2026-12-03', 123_456)
+  await repo.skipOccurrence({ ruleId: 'demo-renta', scheduledDate: '2026-12-17' })
+  const before = await repo.readAll()
+  const parsed = parseBackup(serializeBackup(before, '2026-12-15T18:00:00.000Z'))
+  if (!parsed.ok) throw new Error(parsed.error)
+  await repo.wipeAll()
+  await repo.replaceAll(parsed.data)
+  expect(await repo.readAll()).toEqual(before)
+  expect(before.statements).toHaveLength(1)
+})
+
+const v1 = readFileSync(new URL('./fixtures/respaldo-v1.json', import.meta.url), 'utf8')
+
+it('restaura un respaldo real de la Fase 1 sin perder datos', async () => {
+  const parsed = parseBackup(v1)
+  if (!parsed.ok) throw new Error(parsed.error)
+  const old = JSON.parse(v1).data
+  expect(parsed.data.transactions).toEqual(old.transactions)
+  expect(parsed.data.accounts).toEqual(old.accounts.map((a: object) => ({ ...a, card: null })))
+  await repo.replaceAll(parsed.data)
+  expect(await db.transactions.count()).toBe(old.transactions.length)
+})
+
+it('actualiza una base de datos de la Fase 1 sin perder datos', async () => {
+  const old = JSON.parse(v1).data
+  db.close()
+  await Dexie.delete('finanzas-personales')
+  const legacy = new Dexie('finanzas-personales')
+  legacy.version(1).stores({
+    accounts: 'id',
+    categories: 'id',
+    tags: 'id',
+    fxRates: 'date',
+    transactions: 'id, date, accountId, toAccountId',
+    settings: 'id',
+  })
+  for (const name of ['accounts', 'categories', 'tags', 'fxRates', 'transactions'])
+    await legacy.table(name).bulkAdd(old[name])
+  await legacy.table('settings').add(old.settings)
+  legacy.close()
+  await db.open()
+  const now = await repo.readAll()
+  expect(now.transactions).toHaveLength(old.transactions.length)
+  expect(now.accounts.every((a) => a.card === null)).toBe(true)
+  expect(parseBackup(serializeBackup(now, '2026-12-15T18:00:00.000Z')).ok).toBe(true)
 })

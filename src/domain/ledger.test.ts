@@ -16,6 +16,7 @@ const account = (id: string, over: Partial<Account> = {}): Account => ({
   archivedAt: null,
   isDemo: false,
   createdAt: '2026-12-01T12:00:00.000Z',
+  card: null,
   ...over,
 })
 const category = (id: string, over: Partial<Category> = {}): Category => ({

@@ -2,7 +2,7 @@
 
 App web para saber cuánto dinero tienes, registrar gastos en segundos y ver en qué se va. Todo se guarda en tu dispositivo: no hay cuentas, servidor ni rastreo.
 
-**Estado: Fase 1 de 4.** Incluye cuentas, movimientos, dólares, vales, panel básico y respaldo. Faltan tarjetas y MSI, recurrentes y presupuestos (Fase 2); ingreso variable, metas, deudas y proyecciones (Fase 3); CSV, reportes, cifrado y uso sin internet (Fase 4).
+**Estado: Fase 2 de 4.** Incluye cuentas, movimientos, dólares, vales, tarjetas, meses sin intereses, recurrentes, presupuestos, "Disponible para gastar" y respaldo. Faltan ingreso variable, metas, deudas y proyecciones (Fase 3); CSV, reportes, cifrado y uso sin internet (Fase 4).
 
 ## Instalar
 
@@ -21,10 +21,19 @@ Abre la dirección que aparece en la terminal. Para probar en tu celular conecta
 
 1. En **Cuentas**, crea cada una con su saldo de hoy. Los vales son una cuenta aparte y nunca suman al dinero disponible.
 2. Toca **＋**, escribe el monto, elige categoría y guarda. "Más opciones" tiene dólares, división, etiquetas y nota.
-3. Para pagar una tarjeta usa **Transferir**: la compra ya contó como gasto.
-4. Si el saldo no coincide con tu banco, abre la cuenta y toca **Conciliar**.
+3. En **Plan → Pagos**, agrega tu día de pago, renta, servicios y suscripciones. Con eso Inicio calcula cuánto puedes gastar hasta tu próximo ingreso.
+4. En cada tarjeta captura límite, día de corte y fecha límite. Al comprar con ella puedes elegir meses sin intereses.
+5. Para pagar una tarjeta, ábrela y toca **Registrar pago**. No cuenta como gasto: la compra ya contó.
+6. En **Plan → Presupuestos**, pon un monto por categoría. Avisa al 80 % y al 100 %.
+7. Si el saldo no coincide con tu banco, abre la cuenta y toca **Conciliar**.
 
 ¿Quieres verla antes con datos? En la pantalla inicial elige **Ver con datos de ejemplo**. Se borran desde el aviso superior.
+
+### Cómo se calcula "Disponible para gastar"
+
+Efectivo + débito − pagos pendientes hasta tu próximo ingreso. Sin día de pago usa 15 días. No incluye vales, ahorro ni crédito. Toca **De dónde sale** para ver cada parte.
+
+Lo que cargas a la tarjeta se descuenta en la fecha límite de su pago, no antes. Por eso Inicio muestra también cuánto debes en tarjetas.
 
 ## Respaldar
 

@@ -1,6 +1,8 @@
 import { Info, Plus, Trash2 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
-import { formatDay, formatFullDate } from '../../domain/dates'
+import { flushSync } from 'react-dom'
+import { budgetStatuses } from '../../domain/budgets'
+import { formatDay, formatFullDate, monthOf } from '../../domain/dates'
 import {
   buildTransaction,
   draftFrom,
@@ -12,7 +14,7 @@ import {
 import { formatMoney, minorToText, parseMoney, rateToText, type Currency } from '../../domain/money'
 import { byNewest, frequentCategories } from '../../domain/reports'
 import { isCategorized, type Category, type Transaction } from '../../domain/schema'
-import { deleteTransactions, newId, restoreTransactions, saveTransaction } from '../../db/repo'
+import { deleteTransactions, newId, restoreTransactions, saveTransaction, UserError } from '../../db/repo'
 import { Dialog } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
 import { Money } from '../../ui/Money'
@@ -24,6 +26,7 @@ import { CategorySelect } from './CategorySelect'
 
 const DRAFT_KINDS: DraftKind[] = ['expense', 'income', 'transfer', 'refund']
 const CHIPS = 8
+const MSI_MONTHS = [3, 6, 9, 12, 13, 15, 18, 20, 24]
 
 export function TransactionDialog({ target, onClose }: { target: CaptureTarget; onClose: () => void }) {
   if ('edit' in target && target.edit.kind === 'adjustment')
@@ -66,10 +69,11 @@ function AdjustmentDialog({ tx, onClose }: { tx: Transaction; onClose: () => voi
 
 function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: () => void }) {
   const data = useFinance()
-  const { accounts, categories, tags, transactions, rate, settings, today, accountById } = data
+  const { accounts, categories, tags, transactions, rate, settings, today, accountById, plans, books } = data
   const notify = useToast()
   const remove = useDelete(onClose)
   const editing = 'edit' in target ? target.edit : null
+  const created = 'edit' in target ? null : target
   const [id] = useState(() => editing?.id ?? newId())
   const formRef = useRef<HTMLFormElement>(null)
   const saving = useRef(false)
@@ -79,6 +83,8 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
     (a) =>
       !a.archivedAt ||
       a.id === editing?.accountId ||
+      a.id === created?.draft?.accountId ||
+      a.id === created?.draft?.toAccountId ||
       (editing?.kind === 'transfer' && a.id === editing.toAccountId),
   )
   const defaultRate = rate ? rateToText(rate.rateMicros) : ''
@@ -86,16 +92,19 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
   const [draft, setDraft] = useState<Draft>(() => {
     const saved = editing && draftFrom(editing, accounts)
     if (saved) return { ...saved, rateText: saved.rateText || defaultRate }
-    const wanted = 'edit' in target ? null : target
+    const wanted = created?.draft
     const account =
       active.find((a) => a.id === (wanted?.accountId ?? settings.lastAccountId)) ?? active[0]
     return {
       ...emptyDraft(today, account?.id ?? ''),
-      kind: wanted?.kind ?? 'expense',
       currency: account?.currency ?? 'MXN',
       rateText: defaultRate,
+      ...wanted,
     }
   })
+  const [months, setMonths] = useState(
+    () => plans.find((p) => p.transactionId && p.transactionId === editing?.id)?.months ?? 1,
+  )
   const [tagText, setTagText] = useState(() =>
     (editing?.tagIds ?? []).map((t) => tags.find((x) => x.id === t)?.name ?? '').filter(Boolean).join(', '),
   )
@@ -117,6 +126,7 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
   const needsRate = isTransfer
     ? !crossCurrency && account?.currency === 'USD' && !!toAccount
     : draft.currency === 'USD' || account?.currency === 'USD'
+  const allowsMsi = draft.kind === 'expense' && !!account?.card
   const categoryKind: Category['kind'] = draft.kind === 'income' ? 'income' : 'expense'
   const isSplit = draft.splits.length > 1
   const selected = draft.splits[0]?.categoryId ?? ''
@@ -147,19 +157,26 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
       { id, tagIds: [], ...(editing ? { createdAt: editing.createdAt } : {}) },
     )
     if (!result.ok) {
-      setErrors(result.errors)
-      if (result.errors.note || result.errors.splits) setMore(true)
-      requestAnimationFrame(() =>
-        formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
-      )
+      // Enfoca en el mismo paso: si llegara después, desviaría lo que ya se está tecleando.
+      flushSync(() => {
+        setErrors(result.errors)
+        if (result.errors.note || result.errors.splits) setMore(true)
+      })
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
       return
     }
     saving.current = true
     try {
-      await saveTransaction(result.value, tagText.split(','))
+      await saveTransaction(result.value, tagText.split(','), {
+        months: allowsMsi ? months : 1,
+        ...(created?.confirms ? { confirms: created.confirms } : {}),
+      })
       onClose()
+      const warning = allowsMsi && months > 1 ? null : budgetWarning(result.value)
       notify(
-        editing
+        warning
+          ? warning
+          : editing
           ? 'Cambios guardados'
           : `${KINDS[draft.kind]} guardado: ${formatMoney(total, draft.currency)}`.replace(
               'Transferencia guardado',
@@ -168,10 +185,27 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
         editing ? undefined : () => deleteTransactions([id]),
       )
     } catch (error) {
-      console.error(error)
+      if (!(error instanceof UserError)) console.error(error)
       saving.current = false
-      setFailure('No se pudo guardar en este dispositivo. Revisa el espacio disponible e inténtalo otra vez.')
+      setFailure(
+        error instanceof UserError
+          ? error.message
+          : 'No se pudo guardar en este dispositivo. Revisa el espacio disponible e inténtalo otra vez.',
+      )
     }
+  }
+
+  /** Aviso si este movimiento hace que un presupuesto cruce el 80 o el 100 %. */
+  const budgetWarning = (tx: Transaction) => {
+    const month = monthOf(tx.date)
+    const before = new Map(budgetStatuses(books, month).map((s) => [s.budget.id, s.level]))
+    const crossed = budgetStatuses(
+      { ...books, transactions: [...transactions.filter((t) => t.id !== tx.id), tx] },
+      month,
+    ).find((s) => s.level !== 'ok' && s.level !== before.get(s.budget.id) && before.get(s.budget.id) !== 'over')
+    if (!crossed) return null
+    const name = data.categoryById.get(crossed.budget.categoryId ?? '')?.name ?? 'Vales'
+    return `Guardado. ${name} va al ${crossed.percent} % de su presupuesto.`
   }
 
   const accountOptions = active.map((a) => (
@@ -193,6 +227,9 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
           void submit()
         }}
       >
+        {created?.confirms && (
+          <p className="text-muted text-sm">Revisa el monto y la fecha reales antes de guardar.</p>
+        )}
         <div role="group" aria-label="Tipo de movimiento" className="border-line flex border-b">
           {DRAFT_KINDS.map((kind) => (
             <button
@@ -297,6 +334,30 @@ function TransactionForm({ target, onClose }: { target: CaptureTarget; onClose: 
             )}
           </Field>
         </div>
+
+        {allowsMsi && (
+          <Field
+            label="Meses sin intereses"
+            hint={
+              months > 1 && total > 0 && draft.currency === account.currency
+                ? `${months} pagos de ${formatMoney(Math.floor(total / months), draft.currency)}. El presupuesto cuenta cada mensualidad.`
+                : undefined
+            }
+          >
+            {(p) => (
+              <select {...p} className="control" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
+                <option value={1}>De contado</option>
+                {[...new Set([...MSI_MONTHS, ...(months > 1 ? [months] : [])])]
+                  .sort((a, b) => a - b)
+                  .map((n) => (
+                    <option key={n} value={n}>
+                      {n} meses
+                    </option>
+                  ))}
+              </select>
+            )}
+          </Field>
+        )}
 
         {crossCurrency && (
           <Field

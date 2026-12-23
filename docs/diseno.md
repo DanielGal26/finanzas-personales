@@ -87,7 +87,6 @@ Las divisiones deben sumar exactamente el total. Borrar marca el movimiento como
 
 Celular: barra inferior **Inicio · Movimientos · ＋ · Plan · Cuentas**. Reportes y Ajustes se abren desde Inicio. Escritorio: menú lateral con todo, y lista junto a detalle.
 
-> Fase 1: mientras "Plan" no exista, la barra es Inicio · Movimientos · ＋ · Cuentas · Ajustes.
 
 ```
 ┌─────────────────────────────┐

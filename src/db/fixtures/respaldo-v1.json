@@ -1,0 +1,951 @@
+{
+  "format": "finanzas-personales",
+  "schemaVersion": 1,
+  "exportedAt": "2026-12-23T10:34:02.713Z",
+  "data": {
+    "accounts": [
+      {
+        "id": "demo-ahorro",
+        "name": "Ahorro",
+        "type": "savings",
+        "currency": "MXN",
+        "openingMinor": 1200000,
+        "openingDate": "2026-10-24",
+        "color": "morado",
+        "archivedAt": null,
+        "isDemo": true,
+        "createdAt": "2026-12-23T10:34:02.694Z"
+      },
+      {
+        "id": "demo-credito",
+        "name": "Tarjeta Ejemplo",
+        "type": "credit",
+        "currency": "MXN",
+        "openingMinor": -124000,
+        "openingDate": "2026-10-24",
+        "color": "magenta",
+        "archivedAt": null,
+        "isDemo": true,
+        "createdAt": "2026-12-23T10:34:02.694Z"
+      },
+      {
+        "id": "demo-debito",
+        "name": "Banco Ejemplo",
+        "type": "debit",
+        "currency": "MXN",
+        "openingMinor": 850000,
+        "openingDate": "2026-10-24",
+        "color": "azul",
+        "archivedAt": null,
+        "isDemo": true,
+        "createdAt": "2026-12-23T10:34:02.691Z"
+      },
+      {
+        "id": "demo-dolares",
+        "name": "Cuenta en dólares",
+        "type": "debit",
+        "currency": "USD",
+        "openingMinor": 12000,
+        "openingDate": "2026-10-24",
+        "color": "terracota",
+        "archivedAt": null,
+        "isDemo": true,
+        "createdAt": "2026-12-23T10:34:02.694Z"
+      },
+      {
+        "id": "demo-efectivo",
+        "name": "Cartera",
+        "type": "cash",
+        "currency": "MXN",
+        "openingMinor": 62000,
+        "openingDate": "2026-10-24",
+        "color": "verde",
+        "archivedAt": null,
+        "isDemo": true,
+        "createdAt": "2026-12-23T10:34:02.693Z"
+      },
+      {
+        "id": "demo-vales",
+        "name": "Omonel (ejemplo)",
+        "type": "voucher",
+        "currency": "MXN",
+        "openingMinor": 43050,
+        "openingDate": "2026-10-24",
+        "color": "ocre",
+        "archivedAt": null,
+        "isDemo": true,
+        "createdAt": "2026-12-23T10:34:02.694Z"
+      }
+    ],
+    "categories": [
+      {
+        "id": "cat-apps",
+        "name": "Taxi y apps",
+        "parentId": "cat-transporte",
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-cafe",
+        "name": "Café y antojos",
+        "parentId": "cat-comida",
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-casa",
+        "name": "Casa",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-comida",
+        "name": "Comida",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-comisiones",
+        "name": "Comisiones e intereses",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-despensa",
+        "name": "Despensa",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-educacion",
+        "name": "Educación",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-gasolina",
+        "name": "Gasolina",
+        "parentId": "cat-transporte",
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-internet",
+        "name": "Internet y celular",
+        "parentId": "cat-casa",
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-ocio",
+        "name": "Salidas y ocio",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-otros",
+        "name": "Otros gastos",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-otros-ingresos",
+        "name": "Otros ingresos",
+        "parentId": null,
+        "kind": "income",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-regalos",
+        "name": "Regalos",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-renta",
+        "name": "Renta",
+        "parentId": "cat-casa",
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-restaurantes",
+        "name": "Restaurantes",
+        "parentId": "cat-comida",
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-ropa",
+        "name": "Ropa",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-salud",
+        "name": "Salud",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-servicios",
+        "name": "Luz, agua y gas",
+        "parentId": "cat-casa",
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-streaming",
+        "name": "Streaming",
+        "parentId": null,
+        "kind": "income",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-sueldo",
+        "name": "Sueldo",
+        "parentId": null,
+        "kind": "income",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-suscripciones",
+        "name": "Suscripciones",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-tienda",
+        "name": "Tienda",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-transporte",
+        "name": "Transporte",
+        "parentId": null,
+        "kind": "expense",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-vales",
+        "name": "Vales de despensa",
+        "parentId": null,
+        "kind": "income",
+        "archivedAt": null
+      },
+      {
+        "id": "cat-ventas",
+        "name": "Ventas en línea",
+        "parentId": null,
+        "kind": "income",
+        "archivedAt": null
+      }
+    ],
+    "tags": [],
+    "fxRates": [
+      {
+        "date": "2026-12-02",
+        "rateMicros": 17320000,
+        "isDemo": true
+      }
+    ],
+    "transactions": [
+      {
+        "id": "demo-0",
+        "date": "2026-10-26",
+        "accountId": "demo-debito",
+        "payee": "Renta",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-10-26T18:00:00.000Z",
+        "updatedAt": "2026-10-26T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 450000,
+        "mxnMinor": 450000,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-renta",
+            "amountMinor": 450000
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-1",
+        "date": "2026-10-28",
+        "accountId": "demo-debito",
+        "payee": "Nómina",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-10-28T18:00:00.000Z",
+        "updatedAt": "2026-10-28T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 618040,
+        "mxnMinor": 618040,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-sueldo",
+            "amountMinor": 618040
+          }
+        ],
+        "kind": "income"
+      },
+      {
+        "id": "demo-10",
+        "date": "2026-11-27",
+        "accountId": "demo-vales",
+        "payee": "Depósito de vales",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-11-27T18:00:00.000Z",
+        "updatedAt": "2026-11-27T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 120000,
+        "mxnMinor": 120000,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-vales",
+            "amountMinor": 120000
+          }
+        ],
+        "kind": "income"
+      },
+      {
+        "id": "demo-11",
+        "date": "2026-11-29",
+        "accountId": "demo-vales",
+        "payee": "Súper",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-11-29T18:00:00.000Z",
+        "updatedAt": "2026-11-29T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 48690,
+        "mxnMinor": 48690,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-despensa",
+            "amountMinor": 48690
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-12",
+        "date": "2026-12-02",
+        "accountId": "demo-dolares",
+        "payee": "Pago de streaming",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": 17320000,
+        "createdAt": "2026-12-02T18:00:00.000Z",
+        "updatedAt": "2026-12-02T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 6420,
+        "mxnMinor": 111194,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-streaming",
+            "amountMinor": 6420
+          }
+        ],
+        "kind": "income"
+      },
+      {
+        "id": "demo-13",
+        "date": "2026-12-03",
+        "accountId": "demo-debito",
+        "payee": "Nómina",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-03T18:00:00.000Z",
+        "updatedAt": "2026-12-03T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 471000,
+        "mxnMinor": 471000,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-sueldo",
+            "amountMinor": 471000
+          }
+        ],
+        "kind": "income"
+      },
+      {
+        "id": "demo-14",
+        "date": "2026-12-05",
+        "accountId": "demo-debito",
+        "payee": "",
+        "note": "Apartado del mes",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-05T18:00:00.000Z",
+        "updatedAt": "2026-12-05T18:00:00.000Z",
+        "deletedAt": null,
+        "kind": "transfer",
+        "amountMinor": 100000,
+        "toAccountId": "demo-ahorro",
+        "toAmountMinor": 100000,
+        "mxnMinor": 100000
+      },
+      {
+        "id": "demo-15",
+        "date": "2026-12-07",
+        "accountId": "demo-credito",
+        "payee": "Suscripción de video",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-07T18:00:00.000Z",
+        "updatedAt": "2026-12-07T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 21900,
+        "mxnMinor": 21900,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-suscripciones",
+            "amountMinor": 21900
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-16",
+        "date": "2026-12-09",
+        "accountId": "demo-debito",
+        "payee": "",
+        "note": "Retiro en cajero",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-09T18:00:00.000Z",
+        "updatedAt": "2026-12-09T18:00:00.000Z",
+        "deletedAt": null,
+        "kind": "transfer",
+        "amountMinor": 150000,
+        "toAccountId": "demo-efectivo",
+        "toAmountMinor": 150000,
+        "mxnMinor": 150000
+      },
+      {
+        "id": "demo-17",
+        "date": "2026-12-10",
+        "accountId": "demo-debito",
+        "payee": "Nómina",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-10T18:00:00.000Z",
+        "updatedAt": "2026-12-10T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 602550,
+        "mxnMinor": 602550,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-sueldo",
+            "amountMinor": 602550
+          }
+        ],
+        "kind": "income"
+      },
+      {
+        "id": "demo-18",
+        "date": "2026-12-11",
+        "accountId": "demo-efectivo",
+        "payee": "Tacos",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-11T18:00:00.000Z",
+        "updatedAt": "2026-12-11T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 9500,
+        "mxnMinor": 9500,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-restaurantes",
+            "amountMinor": 9500
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-19",
+        "date": "2026-12-12",
+        "accountId": "demo-debito",
+        "payee": "Gasolinera",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-12T18:00:00.000Z",
+        "updatedAt": "2026-12-12T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 54000,
+        "mxnMinor": 54000,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-gasolina",
+            "amountMinor": 54000
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-2",
+        "date": "2026-10-30",
+        "accountId": "demo-debito",
+        "payee": "Súper",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-10-30T18:00:00.000Z",
+        "updatedAt": "2026-10-30T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 132670,
+        "mxnMinor": 132670,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-despensa",
+            "amountMinor": 132670
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-20",
+        "date": "2026-12-14",
+        "accountId": "demo-credito",
+        "payee": "Cena",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-14T18:00:00.000Z",
+        "updatedAt": "2026-12-14T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 74850,
+        "mxnMinor": 74850,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-restaurantes",
+            "amountMinor": 74850
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-21",
+        "date": "2026-12-15",
+        "accountId": "demo-debito",
+        "payee": "Venta en línea",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-15T18:00:00.000Z",
+        "updatedAt": "2026-12-15T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 35000,
+        "mxnMinor": 35000,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-ventas",
+            "amountMinor": 35000
+          }
+        ],
+        "kind": "income"
+      },
+      {
+        "id": "demo-22",
+        "date": "2026-12-16",
+        "accountId": "demo-efectivo",
+        "payee": "Cafetería",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-16T18:00:00.000Z",
+        "updatedAt": "2026-12-16T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 6200,
+        "mxnMinor": 6200,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-cafe",
+            "amountMinor": 6200
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-23",
+        "date": "2026-12-17",
+        "accountId": "demo-debito",
+        "payee": "Súper",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-17T18:00:00.000Z",
+        "updatedAt": "2026-12-17T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 81240,
+        "mxnMinor": 81240,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-despensa",
+            "amountMinor": 64040
+          },
+          {
+            "categoryId": "cat-salud",
+            "amountMinor": 17200
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-24",
+        "date": "2026-12-18",
+        "accountId": "demo-debito",
+        "payee": "Nómina",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-18T18:00:00.000Z",
+        "updatedAt": "2026-12-18T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 524000,
+        "mxnMinor": 524000,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-sueldo",
+            "amountMinor": 524000
+          }
+        ],
+        "kind": "income"
+      },
+      {
+        "id": "demo-25",
+        "date": "2026-12-19",
+        "accountId": "demo-debito",
+        "payee": "Viaje por app",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-19T18:00:00.000Z",
+        "updatedAt": "2026-12-19T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 13480,
+        "mxnMinor": 13480,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-apps",
+            "amountMinor": 13480
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-26",
+        "date": "2026-12-20",
+        "accountId": "demo-vales",
+        "payee": "Súper",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-20T18:00:00.000Z",
+        "updatedAt": "2026-12-20T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 31860,
+        "mxnMinor": 31860,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-despensa",
+            "amountMinor": 31860
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-27",
+        "date": "2026-12-21",
+        "accountId": "demo-credito",
+        "payee": "Cena",
+        "note": "Cobro duplicado",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-21T18:00:00.000Z",
+        "updatedAt": "2026-12-21T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 14850,
+        "mxnMinor": 14850,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-restaurantes",
+            "amountMinor": 14850
+          }
+        ],
+        "kind": "refund",
+        "refundOfId": null
+      },
+      {
+        "id": "demo-28",
+        "date": "2026-12-22",
+        "accountId": "demo-efectivo",
+        "payee": "Tienda de la esquina",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-22T18:00:00.000Z",
+        "updatedAt": "2026-12-22T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 4800,
+        "mxnMinor": 4800,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-tienda",
+            "amountMinor": 4800
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-29",
+        "date": "2026-12-23",
+        "accountId": "demo-efectivo",
+        "payee": "Desayuno",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-12-23T18:00:00.000Z",
+        "updatedAt": "2026-12-23T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 8500,
+        "mxnMinor": 8500,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-cafe",
+            "amountMinor": 8500
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-3",
+        "date": "2026-11-04",
+        "accountId": "demo-debito",
+        "payee": "Nómina",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-11-04T18:00:00.000Z",
+        "updatedAt": "2026-11-04T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 497500,
+        "mxnMinor": 497500,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-sueldo",
+            "amountMinor": 497500
+          }
+        ],
+        "kind": "income"
+      },
+      {
+        "id": "demo-4",
+        "date": "2026-11-08",
+        "accountId": "demo-credito",
+        "payee": "Tienda de ropa",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-11-08T18:00:00.000Z",
+        "updatedAt": "2026-11-08T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 89900,
+        "mxnMinor": 89900,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-ropa",
+            "amountMinor": 89900
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-5",
+        "date": "2026-11-11",
+        "accountId": "demo-debito",
+        "payee": "Nómina",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-11-11T18:00:00.000Z",
+        "updatedAt": "2026-11-11T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 553080,
+        "mxnMinor": 553080,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-sueldo",
+            "amountMinor": 553080
+          }
+        ],
+        "kind": "income"
+      },
+      {
+        "id": "demo-6",
+        "date": "2026-11-15",
+        "accountId": "demo-debito",
+        "payee": "Recibo de luz",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-11-15T18:00:00.000Z",
+        "updatedAt": "2026-11-15T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 61200,
+        "mxnMinor": 61200,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-servicios",
+            "amountMinor": 61200
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-7",
+        "date": "2026-11-18",
+        "accountId": "demo-debito",
+        "payee": "Pago de tarjeta",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-11-18T18:00:00.000Z",
+        "updatedAt": "2026-11-18T18:00:00.000Z",
+        "deletedAt": null,
+        "kind": "transfer",
+        "amountMinor": 89900,
+        "toAccountId": "demo-credito",
+        "toAmountMinor": 89900,
+        "mxnMinor": 89900
+      },
+      {
+        "id": "demo-8",
+        "date": "2026-11-25",
+        "accountId": "demo-debito",
+        "payee": "Renta",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-11-25T18:00:00.000Z",
+        "updatedAt": "2026-11-25T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 450000,
+        "mxnMinor": 450000,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-renta",
+            "amountMinor": 450000
+          }
+        ],
+        "kind": "expense"
+      },
+      {
+        "id": "demo-9",
+        "date": "2026-11-26",
+        "accountId": "demo-debito",
+        "payee": "Nómina",
+        "note": "",
+        "tagIds": [],
+        "rateMicros": null,
+        "createdAt": "2026-11-26T18:00:00.000Z",
+        "updatedAt": "2026-11-26T18:00:00.000Z",
+        "deletedAt": null,
+        "amountMinor": 589025,
+        "mxnMinor": 589025,
+        "originalCurrency": null,
+        "originalMinor": null,
+        "splits": [
+          {
+            "categoryId": "cat-sueldo",
+            "amountMinor": 589025
+          }
+        ],
+        "kind": "income"
+      }
+    ],
+    "settings": {
+      "id": "app",
+      "theme": "system",
+      "lastAccountId": null,
+      "lastBackupAt": "2026-12-23T10:34:02.713Z"
+    }
+  }
+}

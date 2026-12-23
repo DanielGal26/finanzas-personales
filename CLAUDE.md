@@ -23,13 +23,17 @@ App web estática para un solo usuario en México. Interfaz en español (es-MX),
 - Transferencia y ajuste no son ingreso ni gasto. Un reembolso resta gasto. Pagar la tarjeta es transferencia.
 - El saldo inicial incluye lo anterior a su fecha: esos movimientos cuentan en reportes, no en el saldo. Los futuros aún no afectan el saldo.
 - El tipo de cambio queda en cada operación. El más reciente solo valúa saldos actuales.
+- `obligations()` en `available.ts` es la única fuente de pagos pendientes. No sumar pagos en otro lugar: ahí se evita el doble descuento.
+- Las mensualidades MSI y las fechas recurrentes se calculan; solo se guardan el plan, la regla y sus excepciones. El id `regla:fecha` impide duplicados.
+- Un plan o una ocurrencia dependen de su movimiento: si se borra, dejan de contar.
+- Presupuesto usa mensualidades; reportes usan la compra completa.
 - Vales: siempre aparte del dinero disponible y de los totales de gasto.
 - MSI: mensualidad hacia abajo, sobrante en la última; el crédito se reduce por la compra completa.
 - Si el mes no tiene el día programado, usar el último. Ningún pago se descuenta dos veces.
 
 ## Al cambiar datos
 
-Nunca editar una versión publicada de Dexie. Subir `SCHEMA_VERSION`, agregar otra `version()` con `upgrade`, migrar también respaldos viejos en `parseBackup` y probar con datos de la versión previa.
+Nunca editar una versión publicada de Dexie. Subir `SCHEMA_VERSION`, agregar otra `version()` con `upgrade`, migrar también respaldos viejos en `parseBackup` y probar con datos de la versión previa (`src/db/fixtures/`). Antes de cambiar el esquema, generar el respaldo de muestra con el código vigente.
 
 ## Otras reglas
 

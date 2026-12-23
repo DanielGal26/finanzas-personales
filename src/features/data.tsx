@@ -1,8 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { Books } from '../domain/available'
 import { latestRate } from '../domain/balances'
 import { toLocalDate } from '../domain/dates'
-import type { Account, Category, FxRate, Settings, Tag, Transaction } from '../domain/schema'
+import type { Account, Category, FxRate, InstallmentPlan, RecurringRule, Settings, Tag, Transaction } from '../domain/schema'
 import { readAll } from '../db/repo'
 
 interface FinanceData {
@@ -14,6 +15,10 @@ interface FinanceData {
   deleted: Transaction[]
   rate: FxRate | null
   settings: Settings
+  rules: RecurringRule[]
+  plans: InstallmentPlan[]
+  /** Todo lo que necesitan los cálculos de tarjetas, pagos y presupuestos. */
+  books: Books
   today: string
   accountById: Map<string, Account>
   categoryById: Map<string, Category>
@@ -56,16 +61,33 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const today = useToday()
   const value = useMemo<FinanceData | null>(() => {
     if (!loaded || 'failed' in loaded) return null
-    const { accounts, categories, tags, transactions, fxRates, settings } = loaded.data
+    const { accounts, categories, tags, fxRates, settings, rules, plans, statements, occurrences, budgets } =
+      loaded.data
     const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'es-MX')
+    const transactions = loaded.data.transactions.filter((tx) => !tx.deletedAt)
+    const rate = latestRate(fxRates)
     return {
       accounts: accounts.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || byName(a, b)),
       categories: categories.sort(byName),
       tags: tags.sort(byName),
-      transactions: transactions.filter((tx) => !tx.deletedAt),
-      deleted: transactions.filter((tx) => tx.deletedAt),
-      rate: latestRate(fxRates),
+      transactions,
+      deleted: loaded.data.transactions.filter((tx) => tx.deletedAt),
+      rate,
       settings,
+      rules: rules.sort(byName),
+      plans,
+      books: {
+        accounts,
+        categories,
+        transactions,
+        rules,
+        plans,
+        statements,
+        occurrences,
+        budgets,
+        rateMicros: rate?.rateMicros ?? null,
+        today,
+      },
       today,
       accountById: new Map(accounts.map((a) => [a.id, a])),
       categoryById: new Map(categories.map((c) => [c.id, c])),

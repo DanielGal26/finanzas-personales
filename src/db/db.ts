@@ -1,5 +1,17 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Account, Category, FxRate, Settings, Tag, Transaction } from '../domain/schema'
+import type {
+  Account,
+  Budget,
+  CardStatement,
+  Category,
+  FxRate,
+  InstallmentPlan,
+  RecurringOccurrence,
+  RecurringRule,
+  Settings,
+  Tag,
+  Transaction,
+} from '../domain/schema'
 
 export class FinanceDb extends Dexie {
   accounts!: EntityTable<Account, 'id'>
@@ -8,6 +20,11 @@ export class FinanceDb extends Dexie {
   fxRates!: EntityTable<FxRate, 'date'>
   transactions!: EntityTable<Transaction, 'id'>
   settings!: EntityTable<Settings, 'id'>
+  plans!: EntityTable<InstallmentPlan, 'id'>
+  statements!: EntityTable<CardStatement, 'id'>
+  rules!: EntityTable<RecurringRule, 'id'>
+  occurrences!: EntityTable<RecurringOccurrence, 'id'>
+  budgets!: EntityTable<Budget, 'id'>
 
   constructor() {
     super('finanzas-personales')
@@ -20,6 +37,15 @@ export class FinanceDb extends Dexie {
       transactions: 'id, date, accountId, toAccountId',
       settings: 'id',
     })
+    this.version(2)
+      .stores({
+        plans: 'id, cardId, transactionId',
+        statements: 'id, cardId',
+        rules: 'id, accountId, toAccountId',
+        occurrences: 'id, ruleId, transactionId',
+        budgets: 'id',
+      })
+      .upgrade((tx) => tx.table('accounts').toCollection().modify({ card: null }))
     this.on('populate', (tx) => {
       void tx.table('categories').bulkAdd(defaultCategories())
       void tx.table('settings').add(defaultSettings())

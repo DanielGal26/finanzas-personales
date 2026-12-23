@@ -1,9 +1,14 @@
 import { z } from 'zod'
 import {
   accountSchema,
+  budgetSchema,
+  cardStatementSchema,
   categorySchema,
   fxRateSchema,
+  installmentPlanSchema,
   isCategorized,
+  recurringOccurrenceSchema,
+  recurringRuleSchema,
   SCHEMA_VERSION,
   settingsSchema,
   tagSchema,
@@ -19,6 +24,11 @@ export const backupDataSchema = z.strictObject({
   tags: z.array(tagSchema),
   fxRates: z.array(fxRateSchema),
   transactions: z.array(transactionSchema),
+  plans: z.array(installmentPlanSchema),
+  statements: z.array(cardStatementSchema),
+  rules: z.array(recurringRuleSchema),
+  occurrences: z.array(recurringOccurrenceSchema),
+  budgets: z.array(budgetSchema),
   settings: settingsSchema,
 })
 export type BackupData = z.infer<typeof backupDataSchema>
@@ -42,6 +52,24 @@ export function serializeBackup(data: BackupData, exportedAt: string): string {
   )
 }
 
+/** Lleva los datos de una versión anterior a la actual, un paso por versión. */
+function migrate(raw: unknown, version: number): unknown {
+  let data = raw
+  if (version < 2 && typeof data === 'object' && data !== null) {
+    const accounts = 'accounts' in data && Array.isArray(data.accounts) ? data.accounts : []
+    data = {
+      ...data,
+      accounts: accounts.map((a: object) => ({ ...a, card: null })),
+      plans: [],
+      statements: [],
+      rules: [],
+      occurrences: [],
+      budgets: [],
+    }
+  }
+  return data
+}
+
 /** Valida un respaldo por completo antes de que algo toque la base de datos. */
 export function parseBackup(text: string): ParsedBackup {
   let raw: unknown
@@ -58,7 +86,9 @@ export function parseBackup(text: string): ParsedBackup {
       ok: false,
       error: 'El respaldo viene de una versión más nueva. Actualiza la app e inténtalo otra vez.',
     }
-  const parsed = backupDataSchema.safeParse(envelope.data.data)
+  const parsed = backupDataSchema.safeParse(
+    migrate(envelope.data.data, envelope.data.schemaVersion),
+  )
   if (!parsed.success) {
     const where = parsed.error.issues[0]?.path.join(' › ') || 'contenido'
     return { ok: false, error: `El respaldo tiene datos dañados (${where}).` }
@@ -75,13 +105,20 @@ function findBrokenReference(data: BackupData): string | null {
   const categories = ids(data.categories)
   const tags = ids(data.tags)
   const transactions = ids(data.transactions)
-  if (
-    accounts.size !== data.accounts.length ||
-    categories.size !== data.categories.length ||
-    tags.size !== data.tags.length ||
-    transactions.size !== data.transactions.length ||
-    new Set(data.fxRates.map((r) => r.date)).size !== data.fxRates.length
-  )
+  const rules = ids(data.rules)
+  const lists: { id: string }[][] = [
+    data.accounts,
+    data.categories,
+    data.tags,
+    data.transactions,
+    data.plans,
+    data.statements,
+    data.rules,
+    data.occurrences,
+    data.budgets,
+    data.fxRates.map((r) => ({ id: r.date })),
+  ]
+  if (lists.some((list) => ids(list).size !== list.length))
     return 'El respaldo tiene elementos repetidos.'
   if (data.categories.some((c) => c.parentId && !categories.has(c.parentId)))
     return 'El respaldo tiene una subcategoría sin categoría principal.'
@@ -94,6 +131,31 @@ function findBrokenReference(data: BackupData): string | null {
     if (tx.tagIds.some((id) => !tags.has(id)))
       return `El movimiento del ${tx.date} usa una etiqueta que no existe en el respaldo.`
   }
+  const cards = new Set(data.accounts.filter((a) => a.card).map((a) => a.id))
+  if (
+    data.plans.some(
+      (p) =>
+        !cards.has(p.cardId) ||
+        (p.transactionId && !transactions.has(p.transactionId)) ||
+        (p.categoryId && !categories.has(p.categoryId)),
+    ) ||
+    data.statements.some((s) => !cards.has(s.cardId))
+  )
+    return 'El respaldo tiene pagos a meses o cortes sin su tarjeta o su compra.'
+  if (
+    data.rules.some(
+      (r) =>
+        !accounts.has(r.accountId) ||
+        (r.toAccountId && !accounts.has(r.toAccountId)) ||
+        (r.categoryId && !categories.has(r.categoryId)),
+    ) ||
+    data.occurrences.some(
+      (o) => !rules.has(o.ruleId) || (o.transactionId && !transactions.has(o.transactionId)),
+    )
+  )
+    return 'El respaldo tiene un recurrente con datos que no existen.'
+  if (data.budgets.some((b) => b.categoryId && !categories.has(b.categoryId)))
+    return 'El respaldo tiene un presupuesto de una categoría que no existe.'
   return null
 }
 

@@ -16,6 +16,7 @@ import { useCapture } from '../capture'
 import { useFinance } from '../data'
 import { ACCOUNT_TYPES, count } from '../labels'
 import { TransactionRow } from '../transactions/TransactionRow'
+import { CardSection } from './CardSection'
 import { AccountDialog } from './AccountDialog'
 
 const PARTS: Record<BalancePart['key'], string> = {
@@ -93,6 +94,8 @@ export function AccountPage() {
           Eliminar
         </button>
       </div>
+
+      {account.type === 'credit' && <CardSection card={account} onConfigure={() => setPanel('edit')} />}
 
       <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
         <section aria-labelledby="explain">

@@ -113,6 +113,8 @@ function Comparison({ current, incoming }: Preview) {
   const rows: [string, (d: BackupData) => string][] = [
     ['Cuentas', (d) => String(d.accounts.length)],
     ['Movimientos', (d) => String(d.transactions.filter((t) => !t.deletedAt).length)],
+    ['Recurrentes', (d) => String(d.rules.length)],
+    ['Presupuestos', (d) => String(new Set(d.budgets.map((b) => `${b.scope}:${b.categoryId}`)).size)],
     ['Categorías', (d) => String(d.categories.length)],
     [
       'Saldo líquido',

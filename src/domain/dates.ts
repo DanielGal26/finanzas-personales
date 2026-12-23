@@ -31,6 +31,14 @@ export function monthRange(month: string): { from: string; to: string } {
   return { from: `${month}-01`, to: addDays(`${shiftMonth(month, 1)}-01`, -1) }
 }
 
+/** Ese día del mes o, si no existe, el último. */
+export function dateInMonth(month: string, day: number): string {
+  const last = monthRange(month).to
+  const wanted = `${month}-${pad(day)}`
+  return wanted < last ? wanted : last
+}
+export const dayOf = (iso: string) => Number(iso.slice(8))
+
 const dayFormat = new Intl.DateTimeFormat('es-MX', {
   weekday: 'short',
   day: 'numeric',
@@ -48,7 +56,8 @@ export function formatDay(iso: string, today: string): string {
   if (iso === today) return 'Hoy'
   if (iso === addDays(today, -1)) return 'Ayer'
   if (iso === addDays(today, 1)) return 'Mañana'
-  return iso.slice(0, 4) === today.slice(0, 4)
+  // Sin año cuando no hay duda de cuál es.
+  return iso.slice(0, 4) === today.slice(0, 4) || Math.abs(daysBetween(today, iso)) < 120
     ? dayFormat.format(toUtc(iso))
     : fullFormat.format(toUtc(iso))
 }
