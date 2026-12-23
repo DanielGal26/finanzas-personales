@@ -1,0 +1,39 @@
+# Finanzas personales
+
+App web estática para un solo usuario en México. Interfaz en español (es-MX), código en inglés. Diseño aprobado: `docs/diseno.md`. Planes por fase: `docs/planes/`.
+
+## Comandos
+
+- `npm run dev` · desarrollo
+- `npm test` · unitarias (`npx vitest run src/domain/money.test.ts` para un archivo)
+- `npm run build && npm run e2e` · E2E sobre el build; hay que compilar antes
+- `npm run check` · lint, tipos, unitarias, build y E2E. Obligatorio antes de cada commit
+
+## Arquitectura
+
+- `src/domain/`: cálculos puros. Sin React ni Dexie (lo impide ESLint). `schema.ts` define los datos con Zod.
+- `src/db/`: Dexie (`db.ts`), escrituras (`repo.ts`), ejemplo (`demo.ts`). Los `UserError` se muestran tal cual.
+- `src/features/`: pantallas. `data.tsx` carga todo en memoria; las pantallas leen con `useFinance()`.
+- `src/ui/`: piezas compartidas.
+
+## Reglas financieras
+
+- Dinero en enteros de centavos (`...Minor`); tipo de cambio en entero ×1,000,000 (`rateMicros`). Nunca operar con flotantes.
+- Los saldos se calculan, no se guardan. Todo cálculo visible devuelve también sus partes.
+- Transferencia y ajuste no son ingreso ni gasto. Un reembolso resta gasto. Pagar la tarjeta es transferencia.
+- El saldo inicial incluye lo anterior a su fecha: esos movimientos cuentan en reportes, no en el saldo. Los futuros aún no afectan el saldo.
+- El tipo de cambio queda en cada operación. El más reciente solo valúa saldos actuales.
+- Vales: siempre aparte del dinero disponible y de los totales de gasto.
+- MSI: mensualidad hacia abajo, sobrante en la última; el crédito se reduce por la compra completa.
+- Si el mes no tiene el día programado, usar el último. Ningún pago se descuenta dos veces.
+
+## Al cambiar datos
+
+Nunca editar una versión publicada de Dexie. Subir `SCHEMA_VERSION`, agregar otra `version()` con `upgrade`, migrar también respaldos viejos en `parseBackup` y probar con datos de la versión previa.
+
+## Otras reglas
+
+- Sin red externa, telemetría ni backend. La política de seguridad del build lo bloquea y las E2E lo comprueban.
+- Nunca pedir ni guardar números de tarjeta, NIP, CVV o contraseñas bancarias. El repositorio es público: no subir respaldos ni CSV.
+- Sin botones falsos ni funciones simuladas.
+- `@playwright/test` está fijo en 1.63.0 para coincidir con el Chromium del entorno.

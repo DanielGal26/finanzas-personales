@@ -1,0 +1,73 @@
+import Dexie, { type EntityTable } from 'dexie'
+import type { Account, Category, FxRate, Settings, Tag, Transaction } from '../domain/schema'
+
+export class FinanceDb extends Dexie {
+  accounts!: EntityTable<Account, 'id'>
+  categories!: EntityTable<Category, 'id'>
+  tags!: EntityTable<Tag, 'id'>
+  fxRates!: EntityTable<FxRate, 'date'>
+  transactions!: EntityTable<Transaction, 'id'>
+  settings!: EntityTable<Settings, 'id'>
+
+  constructor() {
+    super('finanzas-personales')
+    // Nunca editar una versión publicada: agregar otra con su .upgrade().
+    this.version(1).stores({
+      accounts: 'id',
+      categories: 'id',
+      tags: 'id',
+      fxRates: 'date',
+      transactions: 'id, date, accountId, toAccountId',
+      settings: 'id',
+    })
+    this.on('populate', (tx) => {
+      void tx.table('categories').bulkAdd(defaultCategories())
+      void tx.table('settings').add(defaultSettings())
+    })
+  }
+}
+
+export const defaultSettings = (): Settings => ({
+  id: 'app',
+  theme: 'system',
+  lastAccountId: null,
+  lastBackupAt: null,
+})
+
+const DEFAULTS: [id: string, name: string, kind: Category['kind'], children?: [string, string][]][] = [
+  ['comida', 'Comida', 'expense', [['restaurantes', 'Restaurantes'], ['cafe', 'Café y antojos']]],
+  ['despensa', 'Despensa', 'expense'],
+  ['tienda', 'Tienda', 'expense'],
+  ['transporte', 'Transporte', 'expense', [['gasolina', 'Gasolina'], ['apps', 'Taxi y apps']]],
+  ['casa', 'Casa', 'expense', [['renta', 'Renta'], ['servicios', 'Luz, agua y gas'], ['internet', 'Internet y celular']]],
+  ['salud', 'Salud', 'expense'],
+  ['suscripciones', 'Suscripciones', 'expense'],
+  ['ocio', 'Salidas y ocio', 'expense'],
+  ['ropa', 'Ropa', 'expense'],
+  ['educacion', 'Educación', 'expense'],
+  ['regalos', 'Regalos', 'expense'],
+  ['comisiones', 'Comisiones e intereses', 'expense'],
+  ['otros', 'Otros gastos', 'expense'],
+  ['sueldo', 'Sueldo', 'income'],
+  ['streaming', 'Streaming', 'income'],
+  ['ventas', 'Ventas en línea', 'income'],
+  ['vales', 'Vales de despensa', 'income'],
+  ['otros-ingresos', 'Otros ingresos', 'income'],
+]
+
+export function defaultCategories(): Category[] {
+  return DEFAULTS.flatMap(([slug, name, kind, children = []]) => {
+    const parent = { id: `cat-${slug}`, name, parentId: null, kind, archivedAt: null }
+    return [
+      parent,
+      ...children.map(([childSlug, childName]) => ({
+        ...parent,
+        id: `cat-${childSlug}`,
+        name: childName,
+        parentId: parent.id,
+      })),
+    ]
+  })
+}
+
+export const db = new FinanceDb()

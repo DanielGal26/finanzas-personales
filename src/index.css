@@ -1,0 +1,98 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/hanken-grotesk';
+
+:root {
+  color-scheme: light dark;
+  --c-canvas: light-dark(#edf1f0, #0e1716);
+  --c-surface: light-dark(#ffffff, #16211f);
+  --c-line: light-dark(#d3dcda, #2a3836);
+  --c-control: light-dark(#7a8b88, #6b7e7a);
+  --c-ink: light-dark(#12211f, #e6efed);
+  --c-muted: light-dark(#4e605d, #9db0ac);
+  --c-accent: light-dark(#0f5c63, #7cd0d6);
+  --c-on-accent: light-dark(#ffffff, #06282b);
+  --c-tint: light-dark(#d9e8e8, #1d3435);
+  --c-positive: light-dark(#1c6b3c, #7fd39e);
+  --c-danger: light-dark(#a62b1f, #ff9c8f);
+  --c-warn: light-dark(#7a5200, #f0c05a);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-line: var(--c-line);
+  --color-control: var(--c-control);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-on-accent: var(--c-on-accent);
+  --color-tint: var(--c-tint);
+  --color-positive: var(--c-positive);
+  --color-danger: var(--c-danger);
+  --color-warn: var(--c-warn);
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--c-accent);
+    outline-offset: 2px;
+  }
+  button,
+  summary,
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  h1 {
+    @apply text-2xl font-bold tracking-tight;
+  }
+  h2 {
+    @apply text-base font-bold;
+  }
+  dialog::backdrop {
+    background: rgb(4 14 13 / 0.55);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::backdrop {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@utility control {
+  @apply bg-surface border-control text-ink min-h-11 w-full rounded-lg border px-3 py-2 text-base;
+  &[aria-invalid='true'] {
+    @apply border-danger;
+  }
+}
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold;
+}
+@utility btn-primary {
+  @apply bg-accent text-on-accent;
+}
+@utility btn-quiet {
+  @apply border-control text-ink bg-surface border;
+}
+@utility btn-danger {
+  @apply border-danger text-danger bg-surface border;
+}
+@utility link {
+  @apply text-accent font-semibold underline underline-offset-4;
+}

@@ -1,0 +1,9 @@
+node_modules
+dist
+test-results
+playwright-report
+*.local
+.env*
+# Respaldos: contienen datos financieros y nunca deben subirse
+finanzas-respaldo*.json
+*.csv
